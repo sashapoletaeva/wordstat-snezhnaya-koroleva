@@ -44,6 +44,7 @@ jobs:
           cp index.html report.js public/
           if [ -f data.json ]; then cp data.json public/; fi
           if [ -d report ]; then cp -r report public/; fi
+          if [ -d calendar ]; then cp -r calendar public/; fi
       - uses: actions/upload-pages-artifact@v3
         with:
           path: public
