@@ -421,6 +421,11 @@ const moved=x=>!!validMove(x)&&validMove(x)!==x.d;
 const isoNum=d=>Number(d?.slice(-2)),mini=x=>x.n.split(' |')[0].replace(' (YT+VK)',' · YT+VK').replace(' (TG)',' · TG');
 const formatDays=xs=>[...new Set(xs.filter(Boolean).sort().map(dateLabel))].join(', ');
 function movement(x){return mini(x)+' — '+(x.d&&x.d>=today()?'с '+dateLabel(x.d)+' на ':'назначить на ')+dateLabel(p.moves[x.id])}
+function dayGroups(items,name,note){
+ const days=[...new Set(items.map(proposed))].sort();
+ return days.map(d=>'<div class="dayrow"><time>'+dateLabel(d)+'<small>'+['вс','пн','вт','ср','чт','пт','сб'][new Date(d+'T12:00:00').getDay()]+'</small></time><ul>'+items.filter(x=>proposed(x)===d).map(x=>'<li>'+esc(name(x))+(note&&note(x)?'<small>'+esc(note(x))+'</small>':'')+'</li>').join('')+'</ul></div>').join('')
+}
+function actionBlock(title,count,body,wide){return '<div class="block'+(wide?' wide':'')+'"><h4>'+title+(count?'<span>'+count+'</span>':'')+'</h4>'+body+'</div>'}
 function recommendations(){
  const all=p.rows.filter(x=>x.month===month),list=rows(),changed=all.filter(moved).sort((a,b)=>p.moves[a.id].localeCompare(p.moves[b.id])),extras=all.filter(x=>x.extra&&proposed(x)),future=list.filter(x=>canMove(x)&&proposed(x)),draft=future.length&&list.every(x=>x.draft);
  const points=[],text=[],push=s=>points.push(s);
@@ -473,8 +478,14 @@ function recommendations(){
  if(!list.some(canMove)&&!uncertain.length){points.length=0;push('Публикации завершены. Новых переносов нет.')}
  text.push(...points);if(uncertain.length)text.push('Сверить факт',...uncertain.map(x=>mini(x)+(x.pl?' · '+x.pl:'')));if(changed.length)text.push('Изменения по датам',...changed.map(movement));if(extras.length)text.push('Дополнительные авторы',...extras.map(x=>mini(x)+' — '+dateLabel(eventDay(x))));
  if(draft)text.push('Слоты по дням',...future.slice().sort((a,b)=>eventDay(a).localeCompare(eventDay(b))).map(x=>dateLabel(eventDay(x))+' — '+x.n));
+ const blocks=[];
+ if(points.length>3)blocks.push(actionBlock('Что ещё решить','',' <ul class="todo">'+points.slice(3).map(t=>'<li>'+esc(t)+'</li>').join('')+'</ul>',true));
+ if(uncertain.length)blocks.push(actionBlock('Сверить факт в трекере',uncertain.length,'<div class="chips">'+uncertain.map(x=>'<span>'+esc(mini(x))+(x.pl?'<small>'+esc(x.pl)+'</small>':'')+'</span>').join('')+'</div>',true));
+ if(changed.length)blocks.push(actionBlock('Переносы и новые даты',changed.length,dayGroups(changed,mini,x=>x.d&&x.d>=today()?'было '+dateLabel(x.d):'новая дата')));
+ if(extras.length)blocks.push(actionBlock('Дополнительные авторы',extras.length,dayGroups(extras,mini)));
+ if(draft)blocks.push(actionBlock('Слоты по дням',future.length,dayGroups(future,x=>x.n),true));
  const visible=points.slice(0,3);
- return '<aside class="advice"><div class="line"><h3>Что сделать</h3><div class="actions">'+(mode==='suggest'&&undoState?.id===active&&undoState?.month===month&&undoState.version===p.version?btn('backmove','Отменить перенос','bare'):'')+btn('copy','Скопировать','bare')+'</div></div><div class="pointset">'+visible.map(t=>'<p>'+esc(t)+'</p>').join('')+'</div>'+(text.length>visible.length?'<details><summary>Все действия по датам</summary><div class="alltext">'+esc(text.slice(visible.length).join('\n'))+'</div></details>':'')+'<textarea id="copyText" hidden>'+esc(monthLabel(month)+' · '+p.name+'\n'+text.join('\n'))+'</textarea></aside>'
+ return '<aside class="advice"><div class="line"><h3>Что сделать</h3><div class="actions">'+(mode==='suggest'&&undoState?.id===active&&undoState?.month===month&&undoState.version===p.version?btn('backmove','Отменить перенос','bare'):'')+btn('copy','Скопировать','bare')+'</div></div><div class="pointset">'+visible.map(t=>'<p>'+esc(t)+'</p>').join('')+'</div>'+(text.length>visible.length?'<details><summary>Все действия по датам</summary><div class="plan">'+blocks.join('')+'</div></details>':'')+'<textarea id="copyText" hidden>'+esc(monthLabel(month)+' · '+p.name+'\n'+text.map(t=>['Сверить факт','Изменения по датам','Дополнительные авторы','Слоты по дням'].includes(t)?'\n'+t:t).join('\n'))+'</textarea></aside>'
 }
 function plural(n,a,b,c){return n%100>=11&&n%100<=14?c:n%10===1?a:[2,3,4].includes(n%10)?b:c}
 function waves(list){
