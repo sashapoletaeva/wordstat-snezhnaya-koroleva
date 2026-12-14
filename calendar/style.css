@@ -93,7 +93,7 @@ p.roleGuide{padding:12px 0 0;margin-top:10px;color:#213b72;border-top:1px solid 
 #login .blue{border-radius:11px}
 .shushuki-hero{position:absolute;bottom:0;right:0;width:min(60vw,145svh,calc(100vw - clamp(36px,8vw,190px) - clamp(395px,34vw,468px) - 14px));overflow:hidden;pointer-events:none;z-index:-1}
 .shushuki-hero img{display:block;width:101%;height:auto;transform:translateY(1.7%)}
-nav button.brand{padding:5px 0;flex-shrink:0}
+nav .brand{padding:5px 0;flex-shrink:0}
 nav .brand img{width:126px;height:auto;margin:0}
 .advice .mascot-title{display:flex;align-items:center;gap:12px;min-width:0}
 .mascot-title img{width:81px;height:54px;display:block;border-radius:10px;background:#e8f1ff;object-fit:cover}

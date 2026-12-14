@@ -56,7 +56,7 @@ const dateOf=x=>mode==='suggest'?proposed(x):x.d||'';
 const waitingForDate=x=>canMove(x)&&!dateOf(x);
 const status=x=>published(x)?'Вышло':needsFact(x)?'Сверить факт':x.extra?'Кандидат':x.draft?'Черновик':!dateOf(x)?'Без даты':'План';
 const factList=()=>rows().filter(needsFact).sort((a,b)=>(planEnd(b)||p.moves[b.id]||'').localeCompare(planEnd(a)||p.moves[a.id]||'')||b.v-a.v);
-const factHint=x=>x.check||x.done?'Сверьте статус и дату факта в трекере.': 'Уточните, вышла ли публикация. Если да, отметьте статус и дату факта в трекере. Если нет, согласуйте новую дату и обновите план в трекере.';
+const factHint=x=>x.check||x.done?'Сверьте статус и дату факта в таблице блогеров.': 'Уточните, вышла ли публикация. Если да, отметьте статус и дату факта в таблице блогеров. Если нет, согласуйте новую дату и обновите план в таблице блогеров.';
 let renderedOn='';
 const sum=l=>l.reduce((s,x)=>s+x.v,0),nDays=()=>new Date(+month.slice(0,4),+month.slice(5),0).getDate(),day=d=>month+'-'+pad(d);
 const opts=(list,x)=>list.map(([id,n])=>'<option value="'+esc(id)+'" '+(id===x?'selected':'')+'>'+esc(n)+'</option>').join('');
@@ -108,15 +108,15 @@ function listing(l){return '<div class="list">'+[...l].sort((a,b)=>(dateOf(a)||'
 function render(){
  renderedOn=today();reflectAddress();
  let l=rows(),waiting=l.filter(waitingForDate),needs=factList(),alerts=warn(l),done=l.filter(published),planned=l.filter(x=>dateOf(x)&&!needsFact(x)&&!published(x)),draft=l.every(x=>x.draft);
- $('#root').innerHTML='<nav><div class="wrap"><button data-a="logos" class="brand" title="Логотип и Шушуки"><img src="shushuki/volna.svg" alt="Volna Influence" width="126" height="45"></button><div class="actions">'+btn('help','Как пользоваться','bare')+btn('source','Источники')+btn('import','＋ План','blue')+btn('logout','Выйти','bare')+'</div></div></nav>'+
+ $('#root').innerHTML='<nav><div class="wrap"><span class="brand"><img src="shushuki/volna.svg" alt="Volna Influence" width="126" height="45"></span><div class="actions">'+btn('help','Как пользоваться','bare')+btn('source','Источники')+btn('import','＋ План','blue')+btn('logout','Выйти','bare')+'</div></div></nav>'+
  '<div class="wrap page"><div class="line"><select class="name" aria-label="Проект" id="project">'+opts(Object.entries(projects).map(([id,o])=>[id,o.name]),active)+'</select><div class="actions">'+btn('brief','Бриф и сценарии')+btn('csv','Скачать CSV ↓')+'</div></div>'+
  '<details class="idea"><summary>Планируем размещения волнами: с паузами реклама продаёт лучше, чем в один день. <strong>О подходе</strong></summary>'+method+'</details>'+
  '<div class="board"><div class="line tools">'+tabs()+'<div class="actions"><select class="modepick" id="view" aria-label="Вид">'+opts([['wave','Кружки'],['grid','Календарь'],['list','Список']],view)+'</select>'+(l.some(canMove)?btn('auto','Собрать волну','blue'):'')+'</div></div>'+
- '<div class="metrics">'+(draft?'<b>Черновик · '+l.length+' '+plural(l.length,'слот','слота','слотов')+'</b>':'<b>Вышло '+done.length+' из '+l.filter(x=>!x.extra).length+'</b>')+'<span>Впереди <b>'+planned.filter(x=>!x.extra).length+'</b>'+(planned.some(x=>x.extra)?' + '+planned.filter(x=>x.extra).length+' '+plural(planned.filter(x=>x.extra).length,'кандидат','кандидата','кандидатов'):'')+' · прогноз просмотров <b>'+short(sum(planned))+'</b></span>'+btn('waiting','Без даты · '+waiting.length)+(needs.length?btn('facts','Сверить факт · '+needs.length,'att'):'')+(alerts.length?btn('review','Совпадения · '+alerts.length,'att'):'')+(mode==='suggest'&&l.some(moved)?btn('reset','Сбросить переносы'):'')+'</div>'+
+ '<div class="metrics">'+(draft?'<b>Черновик · '+l.length+' '+plural(l.length,'слот','слота','слотов')+'</b>':'<b>Вышло '+done.length+' из '+l.filter(x=>!x.extra).length+'</b>')+'<span>Впереди <b>'+planned.filter(x=>!x.extra).length+'</b>'+(planned.some(x=>x.extra)?' + '+planned.filter(x=>x.extra).length+' '+plural(planned.filter(x=>x.extra).length,'кандидат','кандидата','кандидатов'):'')+' · прогноз просмотров <b>'+short(sum(planned))+'</b></span>'+btn('waiting','Без даты · '+waiting.length)+(needs.length?btn('facts','Сверить факт · '+needs.length,'att'):'')+(alerts.length?btn('review','В один день · '+alerts.length,'att'):'')+(mode==='suggest'&&l.some(moved)?btn('reset','Сбросить переносы'):'')+'</div>'+
  (view==='wave'?waves(l):view==='grid'?calendar(l):listing(mode==='suggest'?l.filter(x=>!needsFact(x)):l))+
  (view==='wave'&&waiting.length?'<div class="tray"><small>Без даты</small>'+waiting.map(x=>btn('item:'+x.id,dot(tier(x))+esc(mini(x)))).join('')+'</div>':'')+
  '<div class="line foot"><div>'+(view==='wave'&&l.some(canMove)?'Нажмите на волну для брифа. Переносить можно с '+dateLabel(earliestDay())+'.':tiers.map((t,i)=>l.some(x=>tier(x)===i)?dot(i)+t:'').join(''))+'</div><small>'+(view==='wave'?'Размер — прогноз · ✓ факт · ? сверить'+(mode==='suggest'?' · контур — перенос · пунктир — кандидат':''):'✓ Вышло · Сумма за день — прогноз просмотров')+'</small></div></div>'+recommendations()+
- '<div class="line below"><button data-a="source" class="bare">'+esc(p.stamp)+' ↗</button>'+btn('logos','Логотип и Шушуки','bare')+'</div></div>';
+ '<div class="line below"><button data-a="source" class="bare">'+esc(p.stamp)+' ↗</button>'+'</div></div>';
  $('#project').onchange=e=>choose(e.target.value);$('#month').onchange=e=>{month=e.target.value;mode=active==='sq'&&month==='2027-01'?'suggest':'plan';focusMove=null;scrollLeft=0;render()};
  $('#view').onchange=e=>{view=e.target.value;render()};attachWaves();
  document.querySelectorAll('.event[draggable=true]').forEach(el=>el.ondragstart=e=>e.dataTransfer.setData('text/plain',el.dataset.a.slice(5)));
@@ -124,7 +124,7 @@ function render(){
 }
 function item(x,d){
  let i=tier(x);openBox(x.n,'<p>'+dot(i)+tiers[i]+' · '+esc(x.pl||'Площадка не задана')+' · '+status(x)+'</p><h3>'+(x.v?fmt(x.v)+' просмотров по прогнозу':'Прогноз пока не указан')+'</h3><p>'+(x.extra||x.draft?'Предложенная дата':'Дата в источнике')+' — '+(x.d?dateLabel(x.d):planEnd(x)?esc(x.note):'не указана')+'</p>'+(x.note&&(!planEnd(x)||x.d)?'<p>'+esc(x.note)+'</p>':'')+
- (canMove(x)?'<label>Дата в предложении<input id="date" type="date" min="'+earliestDay()+'" max="'+day(nDays())+'" value="'+(d||proposed(x))+'"></label><div class="actions">'+btn('move:'+x.id,'Сохранить в предложении','blue')+(validMove(x)?btn('undo:'+x.id,'Вернуть исходную'):'')+'</div>':needsFact(x)?'<p class="task">'+factHint(x)+'</p>':'<p>Для корректировки факта обновите исходный трекер.</p>')+
+ (canMove(x)?'<label>Дата в предложении<input id="date" type="date" min="'+earliestDay()+'" max="'+day(nDays())+'" value="'+(d||proposed(x))+'"></label><div class="actions">'+btn('move:'+x.id,'Сохранить в предложении','blue')+(validMove(x)?btn('undo:'+x.id,'Вернуть исходную'):'')+'</div>':needsFact(x)?'<p class="task">'+factHint(x)+'</p>':'<p>Для корректировки факта обновите исходную таблицу блогеров.</p>')+
  (needsFact(x)?'':periodTip(x,d))+'<details><summary>Что сказать в публикации</summary><p>'+esc(x.sc||p.points?.[Math.min(i,2)]||'Прикрепите бриф или сценарий.')+'</p></details>')
 }
 function autoWave(){
@@ -153,7 +153,7 @@ function autoWave(){
  let index=slots.sort((i,j)=>load[i]-load[j]||i-j)[0];load[index]+=Math.max(1,x.v);major[index]||=t===0;moves[x.id]=day(start+index)
  }return moves
  }
- function show(){try{const m=compute();$('#preview').innerHTML='<p>Проверьте даты с авторами. Трекер останется прежним.</p>'+list.map(x=>'<div class="preview">'+dot(tier(x))+esc(x.n)+' <small>'+dateLabel(x.d)+' → '+dateLabel(m[x.id])+'</small></div>').join('');$('#preview').nextElementSibling.disabled=false}catch(e){$('#preview').textContent=e.message;$('#preview').nextElementSibling.disabled=true}}
+ function show(){try{const m=compute();$('#preview').innerHTML='<p>Проверьте даты с авторами. Таблица блогеров останется прежней.</p>'+list.map(x=>'<div class="preview">'+dot(tier(x))+esc(x.n)+' <small>'+dateLabel(x.d)+' → '+dateLabel(m[x.id])+'</small></div>').join('');$('#preview').nextElementSibling.disabled=false}catch(e){$('#preview').textContent=e.message;$('#preview').nextElementSibling.disabled=true}}
  $('#from').onchange=$('#to').onchange=show;show();$('#preview').nextElementSibling.onclick=async()=>{try{focusMove=null;undoState=null;mode='suggest';await save({...p,moves:compute()})}catch(e){notice(e.message)}}
 }
 const method='<p>Намерение купить растёт, когда человек видит бренд 3–4 раза у разных авторов. Для этого подбираем авторов с высокой аффинитивностью по целевой аудитории.</p><p>Источники: <a href="https://www.gsb.stanford.edu/faculty-research/publications/effect-temporal-spacing-between-advertising-exposures-evidence-online" target="_blank" rel="noreferrer">Stanford о паузах ↗</a> · <a href="https://advertising.roku.com/learn/resources/how-many-ad-exposures-is-enough-key-takeaways-from-magna-and-rokus-frequency-study" target="_blank" rel="noreferrer">Roku и Magna о частоте ↗</a></p><p>Крупные — от 250 тыс. просмотров, средние — 50–250 тыс., малые — до 50 тыс.</p>';
@@ -362,7 +362,7 @@ function demandPlan(i){
  }
  if(!changes.length)return '<p>По выбранной фразе менять даты внутри волны не требуется.</p>';
  const preview=document.createElement('details');
- preview.className='research';preview.innerHTML='<summary>Предложение по спросу · '+changes.length+' '+plural(changes.length,'перенос','переноса','переносов')+'</summary><p>Проверяем гипотезу. За ориентир берём середину типичной пиковой недели или конец волны, если пик позже. Крупные выходы планируем за 7 дней до ориентира, средние за 3 дня, малые ближе к выбранной дате. Учитываем занятые дни и границы волны. Вышедшие публикации и даты на сверке остаются без изменений.</p>'+changes.map(({x,d})=>'<div class="preview">'+dot(tier(x))+esc(mini(x))+'<small>'+dateLabel(proposed(x))+' → '+dateLabel(d)+'</small></div>').join('')+'<p>Изменятся только даты в предложении для команды. Трекер останется прежним.</p><button class="blue">Применить к предложению</button>';
+ preview.className='research';preview.innerHTML='<summary>Предложение по спросу · '+changes.length+' '+plural(changes.length,'перенос','переноса','переносов')+'</summary><p>Проверяем гипотезу. За ориентир берём середину типичной пиковой недели или конец волны, если пик позже. Крупные выходы планируем за 7 дней до ориентира, средние за 3 дня, малые ближе к выбранной дате. Учитываем занятые дни и границы волны. Вышедшие публикации и даты на сверке остаются без изменений.</p>'+changes.map(({x,d})=>'<div class="preview">'+dot(tier(x))+esc(mini(x))+'<small>'+dateLabel(proposed(x))+' → '+dateLabel(d)+'</small></div>').join('')+'<p>Изменятся только даты в предложении для команды. Таблица блогеров останется прежней.</p><button class="blue">Применить к предложению</button>';
  const state=p,version=p.version;
  preview.querySelector('button').onclick=async()=>{
   if(p!==state||p.version!==version||renderedOn!==today()||changes.some(({x,d})=>!canMove(x)||d<today()))return showError(Error('Обновите календарь и проверьте даты ещё раз.'));
@@ -446,7 +446,7 @@ function recommendations(){
  if(first&&destination&&origin!==destination)push('Обновить бриф под волну «'+destination[2]+'» '+destination[5+Math.min(tier(first),2)]);
  const clashes=warn(list);
  const uncertain=factList();
- if(uncertain.length)push('Сверить в трекере '+uncertain.length+' '+plural(uncertain.length,'выход','выхода','выходов')+'. '+uncertain.slice(0,2).map(mini).join(', ')+(uncertain.length>2?' и ещё '+(uncertain.length-2):'')+'. До проверки не переносить.');
+ if(uncertain.length)push('Сверить в таблице блогеров '+uncertain.length+' '+plural(uncertain.length,'выход','выхода','выходов')+'. '+uncertain.slice(0,2).map(mini).join(', ')+(uncertain.length>2?' и ещё '+(uncertain.length-2):'')+'. До проверки не переносить.');
  const current=periods().length&&today().slice(0,7)===month&&periodOf(today());
  if(current&&mode==='suggest'&&!first){
   const done=list.filter(x=>published(x)&&periodOf(x.d)===current);
@@ -463,7 +463,7 @@ function recommendations(){
  push('Разгрузить '+dateLabel(day(i))+'. '+(others.length?'Оставить '+mini(keep[0])+', малые выходы разнести по следующим дням.':'Подобрать другой день для '+keep.filter(canMove).map(mini).join(', ')+'.'))}
  if(changed.length)push('В предложении '+changed.length+' '+plural(changed.length,'изменение','изменения','изменений')+' по датам. '+(extras.length?'Отдельно оценить бюджет на '+extras.length+' дополнительных авторов.':'Согласовать новые даты с авторами.'));
 
- if(!points.length)push('Проверьте даты с авторами и отметьте фактические выходы в трекере.');
+ if(!points.length)push('Проверьте даты с авторами и отметьте фактические выходы в таблице блогеров.');
  }else{
  let upcoming=changed.filter(x=>x!==first&&!x.extra&&!x.draft);
  if(upcoming.length){
@@ -478,19 +478,19 @@ function recommendations(){
  if(periods().length&&month==='2027-01'&&today()<'2027-01-09')push('Выходы с призывом купить поставить до 8 января: крупные 2–4, средние 4–7, небольшие 6–8. 9 января — только примерка или самовывоз, 10 января без платных выходов.');
  const repeats=future.filter(x=>x.n.startsWith('Повтор'));if(repeats.length)push('Для повторов выбрать лучших по переходам и заказам за декабрь. Даты — '+formatDays(repeats.map(eventDay))+'.')
  }
- if(clashes.length)push('Развести совпавшие выходы '+formatDays(clashes.map(([i])=>day(i)))+'.');
+ if(clashes.length)push('Развести по разным дням выходы '+formatDays(clashes.map(([i])=>day(i)))+'.');
  if(extras.length){let times=extras.map(eventDay).sort();push('На '+dateLabel(times[0])+'–'+dateLabel(times.at(-1))+' согласовать '+extras.length+' дополнительных авторов и бюджет. В брифах 19–25 декабря совместить новогодние образы и подарки.')}
  const additions=upcoming.filter(x=>!x.d);
  if(additions.length&&upcoming.some(x=>x.d))push('Подтвердить даты — '+additions.slice(0,3).map(x=>mini(x)+' '+dateLabel(eventDay(x))).join(', ')+(additions.length>3?' и ещё '+(additions.length-3):'')+'.');
  const unplaced=list.filter(waitingForDate);if(unplaced.length)push('Запросить дату у '+unplaced.slice(0,2).map(mini).join(', ')+(unplaced.length>2?' и ещё '+(unplaced.length-2):'')+'.');
- if(!points.length)push('Предложение совпадает с трекером. Перетащите кружок или соберите волну автоматически.');
+ if(!points.length)push('Предложение совпадает с таблицей блогеров. Перетащите кружок или соберите волну автоматически.');
  }
  if(!list.some(canMove)&&!uncertain.length){points.length=0;push('Публикации завершены. Новых переносов нет.')}
  text.push(...points);if(uncertain.length)text.push('Сверить факт',...uncertain.map(x=>mini(x)+(x.pl?' · '+x.pl:'')));if(changed.length)text.push('Изменения по датам',...changed.map(movement));if(extras.length)text.push('Дополнительные авторы',...extras.map(x=>mini(x)+' — '+dateLabel(eventDay(x))));
  if(draft)text.push('Слоты по дням',...future.slice().sort((a,b)=>eventDay(a).localeCompare(eventDay(b))).map(x=>dateLabel(eventDay(x))+' — '+x.n));
  const blocks=[];
  if(points.length>3)blocks.push(actionBlock('Что ещё решить','',' <ul class="todo">'+points.slice(3).map(t=>'<li>'+esc(t)+'</li>').join('')+'</ul>',true));
- if(uncertain.length)blocks.push(actionBlock('Сверить факт в трекере',uncertain.length,'<div class="chips">'+uncertain.map(x=>'<span>'+esc(mini(x))+(x.pl?'<small>'+esc(x.pl)+'</small>':'')+'</span>').join('')+'</div>',true));
+ if(uncertain.length)blocks.push(actionBlock('Сверить факт в таблице блогеров',uncertain.length,'<div class="chips">'+uncertain.map(x=>'<span>'+esc(mini(x))+(x.pl?'<small>'+esc(x.pl)+'</small>':'')+'</span>').join('')+'</div>',true));
  if(changed.length)blocks.push(actionBlock('Переносы и новые даты',changed.length,dayGroups(changed,mini,x=>x.d&&x.d>=today()?'было '+dateLabel(x.d):'новая дата')));
  if(extras.length)blocks.push(actionBlock('Дополнительные авторы',extras.length,dayGroups(extras,mini)));
  if(draft)blocks.push(actionBlock('Слоты по дням',future.length,dayGroups(future,x=>x.n),true));
@@ -562,7 +562,7 @@ function attachWaves(){
 }
 async function changeDay(x,d){
  if(!x||busy)return;
- if(!canMove(x)){notice('Сначала сверьте факт в трекере');return}
+ if(!canMove(x)){notice('Сначала сверьте факт в таблице блогеров');return}
  if(d&&(d<earliestDay()||d>day(nDays()))){notice('Выберите дату с '+dateLabel(earliestDay())+' до конца месяца');return}
  const moves={...p.moves},before=mode,oldFocus=focusMove;
  if(!d||d===x.d)delete moves[x.id];else moves[x.id]=d;
@@ -576,7 +576,7 @@ function showError(e){const target=$('#modal[open] section');if(!target)return n
 function getId(s){const id=s?.match(/^https:\/\/docs\.google\.com\/spreadsheets\/d\/([\w-]{25,100})(?:\/|$)/)?.[1];if(!id)throw Error('Нужна ссылка на Google Таблицы');return id}
 function download(data,name,type){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
 function toCSV(){let csv=Papa.unparse([['Блогер','Площадка','Дата выхода ПЛАН','Дата выхода ФАКТ','Статус публикации','Прогноз просмотров','Размер','Исходная дата','Примечание'],...rows().map(x=>[x.n,x.pl,dateOf(x),published(x)?x.d:'',published(x)?'Опубликовано':status(x),x.v||'',tiers[tier(x)],x.d,x.note])],{delimiter:';',escapeFormulae:true});download('\ufeff'+csv,p.name+' '+month+' '+mode+'.csv','text/csv')}
-function help(){openBox('Как пользоваться','<p>Volna Influence собирает календарь блогеров из медиаплана и статусов. Команда видит, где выходы совпали и как распределить рассказ о продукте.</p><p>Нажмите на название волны, чтобы сравнить спрос по неделям за три зимы. В «Почему именно сейчас?» можно выбрать запрос и сезон, загрузить показатели бренда и проверить предлагаемые переносы до сохранения.</p><p>В предложении ✓ означает подтверждённый выход. Прогноз охватывает только оставшиеся публикации, включая кандидатов. Прошедшие даты без факта собраны в разделе «Сверить факт». Внесите факт или новый план в трекер, и календарь учтёт его при обновлении.</p><ol><li>Через «＋ План» создайте проект. Вставьте ссылку Google Sheets или выберите Excel. Для существующего проекта открывайте «Источники».</li><li>Выберите «Декабрь · сейчас» или предложение. Нажмите на название волны, чтобы увидеть ситуацию покупателя и бриф. Под ним — прогноз просмотров по дням. Ниже каждый кружок обозначает выход. Нажмите на него для деталей. Январские слоты и дополнительные кандидаты требуют согласования.</li><li>В «Бриф и сценарии» загрузите файлы и отредактируйте выделенные тезисы.</li><li>Нажмите «Собрать волну» или перетащите кружок на нужный день. На телефоне меняйте дату в карточке. Изменения в «Предложении» общие для команды.</li><li>Сравните с трекером и скачайте нужную версию в CSV. Исходная таблица остаётся без изменений.</li></ol><details><summary>Как устроена волна</summary>'+method+'</details>'+btn('logos','Варианты логотипа'))}
+function help(){openBox('Как пользоваться','<p>Volna Influence показывает, кто из блогеров и когда выходит. Данные берутся из медиаплана и таблицы блогеров со статусами. Сервис подсвечивает дни, где крупные выходы накладываются друг на друга или на малые, чтобы развести их по датам.</p><p>Нажмите на название волны, чтобы сравнить спрос по неделям за три зимы. В «Почему именно сейчас?» можно выбрать запрос и сезон, загрузить показатели бренда и проверить предлагаемые переносы до сохранения.</p><p>В предложении ✓ означает подтверждённый выход. Прогноз охватывает только оставшиеся публикации, включая кандидатов. Прошедшие даты без факта собраны в разделе «Сверить факт». Внесите факт или новый план в таблицу блогеров, и календарь учтёт его при обновлении.</p><ol><li>Через «＋ План» создайте проект. Вставьте ссылку Google Sheets или выберите Excel. Для существующего проекта открывайте «Источники».</li><li>Выберите «Декабрь · сейчас» или предложение. Нажмите на название волны, чтобы увидеть ситуацию покупателя и бриф. Под ним — прогноз просмотров по дням. Ниже каждый кружок обозначает выход. Нажмите на него для деталей. Январские слоты и дополнительные кандидаты требуют согласования.</li><li>В «Бриф и сценарии» загрузите файлы и отредактируйте выделенные тезисы.</li><li>Нажмите «Собрать волну» или перетащите кружок на нужный день. На телефоне меняйте дату в карточке. Изменения в «Предложении» общие для команды.</li><li>Сравните с таблицей блогеров и скачайте нужную версию в CSV. Исходная таблица остаётся без изменений.</li></ol><details><summary>Как устроена волна</summary>'+method+'</details>')}
 function briefs(){
  let attached={},files=[...(p.files||[])];
  openBox('Бриф и сценарии','<p>Загрузите один или несколько файлов. Сервис выберет фразы о продукте, его преимуществах и целевом действии. Проверьте формулировки перед сохранением.</p><label>PDF с текстом, DOCX, TXT, XLSX, CSV<input type="file" id="docs" multiple accept=".txt,.md,.docx,.xlsx,.csv,.pdf"></label><small id="docsinfo">'+esc(files.join(', '))+'</small><label>Главные тезисы · по одному на строку<textarea rows="7" id="points">'+esc((p.points||[]).join('\n'))+'</textarea></label><p>Тезисы из строк с именами появятся в карточках блогеров. Команда увидит только сохранённые выдержки и названия файлов.</p>'+btn('savebrief','Сохранить тезисы','blue'));
@@ -598,9 +598,9 @@ function updated(old,rows,patch){
 }
 function sources(isNew=false){
  const url=isNew?'':p.source||'';
- openBox(isNew?'Новый план':'Источники проекта',(isNew?'':'<p>'+esc(p.stamp)+'</p><p>'+(!p.source?'Источник — загруженный файл.':p.remote?'Проверяем ссылку каждые 30 минут при открытом календаре.':p.hourly?'Трекер проверяется раз в час через Codex, пока Mac доступен и в Chrome открыт доступ к Google. Время последней успешной выгрузки указано выше.':p.synced?'Закрытый трекер подключён через Google Apps Script.':'Автообновление не подключено. Выполните настройку ниже для закрытой таблицы.')+'</p>')+
+ openBox(isNew?'Новый план':'Источники проекта',(isNew?'':'<p>'+esc(p.stamp)+'</p><p>'+(!p.source?'Источник — загруженный файл.':p.remote?'Проверяем ссылку каждые 30 минут при открытом календаре.':p.hourly?'Таблица проверяется раз в час через Codex, пока Mac доступен и в Chrome открыт доступ к Google. Время последней успешной выгрузки указано выше.':p.synced?'Закрытая таблица подключена через Google Apps Script.':'Автообновление не подключено. Выполните настройку ниже для закрытой таблицы.')+'</p>')+
  '<label>Название проекта<input id="name" maxlength="75" value="'+(isNew?'':esc(p.name))+'" placeholder="Бренд или кампания"></label><label>Месяц для строк без даты<input type="month" id="base" value="'+(isNew?today().slice(0,7):month)+'"></label>'+
- '<label>Ссылка на Google Таблицы<input id="source" placeholder="https://docs.google.com/spreadsheets/…" value="'+esc(url)+'"></label><div class="actions">'+btn('readlink','Проверить ссылку','blue')+(url.startsWith('https://docs.google.com/spreadsheets/')?'<a target="_blank" rel="noopener" href="'+esc(url)+'">Открыть трекер ↗</a>':'')+'</div>'+
+ '<label>Ссылка на Google Таблицы<input id="source" placeholder="https://docs.google.com/spreadsheets/…" value="'+esc(url)+'"></label><div class="actions">'+btn('readlink','Проверить ссылку','blue')+(url.startsWith('https://docs.google.com/spreadsheets/')?'<a target="_blank" rel="noopener" href="'+esc(url)+'">Открыть таблицу блогеров ↗</a>':'')+'</div>'+
  '<details><summary>Синхронизация закрытой таблицы</summary><p>Если ссылка доступна только в вашем аккаунте, загрузите Excel для первого импорта. Затем в сохранённом проекте подключите скрипт Google. Сервер не получает ваши пароли Google.</p>'+(isNew?'':btn('pair','Подключить Google Apps Script'))+'</details>'+
  '<label>Или загрузите план и статусы · XLSX, CSV<input type="file" multiple id="tracker" accept=".xlsx,.csv"></label><details><summary>Какие столбцы нужны</summary><p>«Блогер», «Дата выхода ПЛАН» или «Дата». Для факта добавьте «Дата выхода ФАКТ» и «Статус публикации», для распределения — «Прогноз просмотров». Распознаются отдельные листы МП и «Статус реализации». Несколько площадок одного автора с одной датой в СК группируются. Для других форматов используйте образец.</p>'+btn('example','Скачать образец CSV')+'</details><div id="importInfo"></div>');
  const run=async online=>{
@@ -622,7 +622,7 @@ function sources(isNew=false){
 
 async function connect(){
  const link=$('#source').value.trim(),sheet=getId(link);if(link!==p.source)throw Error('Сначала сохраните ссылку вместе с планом.');
- openBox('Подключить закрытый трекер','<p>В аккаунте читателя создайте отдельный проект в <a href="https://script.google.com/home/start" rel="noopener" target="_blank">Google Apps Script</a>. Исходная таблица останется без изменений.</p><ol><li>Скачайте код ниже и вставьте его вместо содержимого Code.gs. Храните файл как пароль. При повторном скачивании прежний ключ перестанет работать.</li><li>Сохраните и запустите функцию connectVolna. Разрешите чтение таблицы и отправку выбранных полей на сервер Volna.</li><li>Скрипт передаст даты, авторов, площадки, просмотры и статусы каждые 30 минут. При следующем открытии календаря или пока он открыт данные обновятся. Для отключения удалите триггер syncVolna в Apps Script.</li></ol>'+btn('getcode','Скачать код для Google','blue'));
+ openBox('Подключить закрытую таблицу','<p>В аккаунте читателя создайте отдельный проект в <a href="https://script.google.com/home/start" rel="noopener" target="_blank">Google Apps Script</a>. Исходная таблица останется без изменений.</p><ol><li>Скачайте код ниже и вставьте его вместо содержимого Code.gs. Храните файл как пароль. При повторном скачивании прежний ключ перестанет работать.</li><li>Сохраните и запустите функцию connectVolna. Разрешите чтение таблицы и отправку выбранных полей на сервер Volna.</li><li>Скрипт передаст даты, авторов, площадки, просмотры и статусы каждые 30 минут. При следующем открытии календаря или пока он открыт данные обновятся. Для отключения удалите триггер syncVolna в Apps Script.</li></ol>'+btn('getcode','Скачать код для Google','blue'));
  $('[data-a=getcode]').onclick=async()=>{try{const tpl=await(await fetch('sync.txt')).text();const res=await api('pair',{sheet});download(tpl.replace('SHEET_ID',sheet).replace('SYNC_KEY',res.key).replace('PUSH_URL',new URL('api.php?do=push',apiRoot).href),'Volna.gs','text/plain');$('#modal').close()}catch(e){showError(e)}}
 }
 async function checkPending(force=false){
@@ -633,12 +633,7 @@ async function checkPending(force=false){
  let rr=combine(tabs,today().slice(0,7));
  if(prev.rows.some(x=>!x.draft&&x.done&&!rr.some(y=>y.done&&y.month===x.month&&norm(y.n)===norm(x.n)))){
  notice('В источнике пропали подтверждённые выходы. Проверьте обновление через «Источники».');return}
- await save(updated(prev,rr,{at:tab.at||Math.floor(Date.now()/1000),hourly:false,synced:!!tab.at,stamp:'Google Sheets · '+(tab.at?new Date(tab.at*1000).toLocaleString('ru-RU',{timeZone:'Europe/Moscow'})+' МСК':stamp())}),'Получены свежие данные трекера',id)
-}
-function logoScreen(){
- const poses=[['whisper','Делятся секретом'],['good','План собран'],['busy','День перегружен'],['move','Перенос даты'],['wait','Ждём публикацию']];
- const links=poses.map(([key,name])=>'<a href="shushuki/'+key+'.webp" download="volna-'+key+'.webp"><img src="shushuki/'+key+'.webp" alt=""><span>'+name+' ↓</span></a>').join('');
- openBox('Логотип и Шушуки','<div class="blueKit"><img src="shushuki/icon.svg" alt="Иконка"><img src="shushuki/volna.svg" alt="Volna Influence"></div><p><a href="shushuki/volna.svg" download>Логотип SVG ↓</a>　<a href="shushuki/icon.svg" download>Иконка SVG ↓</a></p><div class="cast">'+links+'</div><details><summary>Предыдущие варианты логотипа</summary>'+[1,2,3].map(i=>'<a class="logoOption" href="logo'+i+'.svg" download><img alt="volna influence, вариант '+i+'" src="logo'+i+'.svg"></a>').join('')+'</details>')
+ await save(updated(prev,rr,{at:tab.at||Math.floor(Date.now()/1000),hourly:false,synced:!!tab.at,stamp:'Google Sheets · '+(tab.at?new Date(tab.at*1000).toLocaleString('ru-RU',{timeZone:'Europe/Moscow'})+' МСК':stamp())}),'Получены свежие данные из таблицы',id)
 }
 document.addEventListener('click',async e=>{
  const b=e.target.closest('[data-a]');if(!b||busy)return;
@@ -647,7 +642,7 @@ document.addEventListener('click',async e=>{
  case 'close':$('#modal').close();break;
  case 'logout':await api('logout');location.reload();break;
  case 'help':help();break;
- case 'logos':logoScreen();break;
+ 
  case 'measure':measurements(Number(id));break;
  case 'period':periodPanel(Number(id));break;
  case 'scenario':if(month!==id)scrollLeft=0;month=id;mode=which;focusMove=null;view='wave';render();break;
@@ -658,13 +653,13 @@ document.addEventListener('click',async e=>{
  case 'move':case 'undo':{
  let d=$('#date').value;if(act==='move'&&d&&d<today())throw Error('Эта дата уже прошла. Выберите сегодня или более поздний день.');if(act==='move'&&(!d||!$('#date').checkValidity()))throw Error('Выберите дату в текущем месяце.');
  await changeDay(x,act==='undo'?x.d:d);break}
- case 'reset':openBox('Сбросить переносы?','<p>Предложение за '+monthLabel(month)+' вернётся к датам трекера у всей команды.</p>'+btn('confirm','Сбросить за месяц','blue'));break;
+ case 'reset':openBox('Сбросить переносы?','<p>Предложение за '+monthLabel(month)+' вернётся к датам из таблицы блогеров у всей команды.</p>'+btn('confirm','Сбросить за месяц','blue'));break;
  case 'confirm':{focusMove=null;undoState=null;const moves={...p.moves};rows().forEach(x=>delete moves[x.id]);await save({...p,moves});break}
  case 'auto':autoWave();break;
  case 'waiting':{const list=rows().filter(waitingForDate);openBox('Без даты',list.length?'<p>Нажмите на имя и назначьте дату в предложении.</p>'+listing(list):'Все даты назначены.');break}
  case 'facts':{
  const items=factList();
- openBox('Сверить факт · '+items.length,'<p>Проверьте, вышли ли эти публикации. Внесите факт или новый план в трекер. До сверки они исключены из предложения и прогноза.</p>'+items.map(x=>'<button class="record" data-a="item:'+x.id+'"><b>'+dateLabel(planEnd(x)||p.moves[x.id])+'</b><span>'+dot(tier(x))+esc(x.n)+'</span><small>'+esc(x.pl)+'</small><span>'+esc(!x.d&&planEnd(x)?x.note:!x.d&&p.moves[x.id]?'Дата предложения':x.check?'Сверить статус':'Нет факта')+'</span><small>Открыть →</small></button>').join('')+(p.source&&/^https:\/\/docs\.google\.com\/spreadsheets\//.test(p.source)?'<p><a target="_blank" rel="noopener" href="'+esc(p.source)+'">Открыть трекер ↗</a></p>':''));
+ openBox('Сверить факт · '+items.length,'<p>Проверьте, вышли ли эти публикации. Внесите факт или новый план в таблицу блогеров. До сверки они исключены из предложения и прогноза.</p>'+items.map(x=>'<button class="record" data-a="item:'+x.id+'"><b>'+dateLabel(planEnd(x)||p.moves[x.id])+'</b><span>'+dot(tier(x))+esc(x.n)+'</span><small>'+esc(x.pl)+'</small><span>'+esc(!x.d&&planEnd(x)?x.note:!x.d&&p.moves[x.id]?'Дата предложения':x.check?'Сверить статус':'Нет факта')+'</span><small>Открыть →</small></button>').join('')+(p.source&&/^https:\/\/docs\.google\.com\/spreadsheets\//.test(p.source)?'<p><a target="_blank" rel="noopener" href="'+esc(p.source)+'">Открыть таблицу блогеров ↗</a></p>':''));
  break}
  case 'review':{const alerts=warn(rows());
  openBox('Проверить расписание',(alerts.length?'<p>Проверьте, можно ли разнести выходы на разные дни.</p>':'')+alerts.map(([d,t,xs])=>'<h3>'+dateLabel(day(d))+' · '+t+'</h3>'+listing(xs)).join(''));break}
