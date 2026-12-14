@@ -501,7 +501,7 @@ function recommendations(){
  const blocks=[];
  if(points.length>3)blocks.push(actionBlock('Что ещё решить','',' <ul class="todo">'+points.slice(3).map(t=>'<li>'+esc(t)+'</li>').join('')+'</ul>',true));
  if(uncertain.length)blocks.push(actionBlock('Сверить факт в таблице блогеров',uncertain.length,'<div class="chips">'+uncertain.map(x=>'<span>'+esc(mini(x))+(x.pl?'<small>'+esc(x.pl)+'</small>':'')+'</span>').join('')+'</div>',true));
- if(changed.length)blocks.push(actionBlock('Переносы и новые даты',changed.length,dayGroups(changed,mini,x=>x.d&&x.d>=today()?'было '+dateLabel(x.d):'новая дата')));
+ if(changed.length)blocks.push(actionBlock('Переносы и новые даты',changed.length,dayGroups(changed,mini,x=>{if(x.d)return 'было '+dateLabel(x.d);const n=String(x.note||'').split('\n')[0].trim();return 'нет даты в таблице'+(n&&!/трекер/i.test(n)?' · в пометке: «'+(n.length>60?n.slice(0,59).trim()+'…':n)+'»':'')})));
  if(extras.length)blocks.push(actionBlock('Добор',extras.length,dayGroups(extras,mini)));
  if(draft)blocks.push(actionBlock('Слоты по дням',future.length,dayGroups(future,x=>x.n),true));
  const visible=points.slice(0,3);
