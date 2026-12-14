@@ -461,7 +461,7 @@ function recommendations(){
  if(periods().length&&periodOf(today())&&month===today().slice(0,7)){const w=periodOf(today());push('До '+dateLabel(day(w[1]))+' — «'+w[2]+'» '+w[5])}
  if(clashes.length){const [i,t,xs]=clashes[0];const keep=xs.filter(x=>tier(x)===0).sort((a,b)=>Number(published(b))-Number(published(a))),others=xs.filter(x=>tier(x)===2&&canMove(x));
  push('Разгрузить '+dateLabel(day(i))+'. '+(others.length?'Оставить '+mini(keep[0])+', малые выходы разнести по следующим дням.':'Подобрать другой день для '+keep.filter(canMove).map(mini).join(', ')+'.'))}
- if(changed.length)push('В предложении '+changed.length+' '+plural(changed.length,'изменение','изменения','изменений')+' по датам. '+(extras.length?'Отдельно оценить бюджет на '+extras.length+' дополнительных авторов.':'Согласовать новые даты с авторами.'));
+ if(changed.length)push('Согласовать предложение: '+changed.length+' '+plural(changed.length,'новая дата','новые даты','новых дат')+(extras.length?' и '+extras.length+' '+plural(extras.length,'блогер','блогера','блогеров')+' из добора':'')+'. Подробности — во вкладке «Предложение».');
 
  if(!points.length)push('Проверьте даты с авторами и отметьте фактические выходы в таблице блогеров.');
  }else{
@@ -485,18 +485,28 @@ function recommendations(){
  const unplaced=list.filter(waitingForDate);if(unplaced.length)push('Запросить дату у '+unplaced.slice(0,2).map(mini).join(', ')+(unplaced.length>2?' и ещё '+(unplaced.length-2):'')+'.');
  if(!points.length)push('Предложение совпадает с таблицей блогеров. Перетащите кружок или соберите волну автоматически.');
  }
+ if(mode==='suggest'&&!draft&&!first&&(extras.length||changed.length)){
+ const wave=points.find(t=>t.startsWith('«')),fact=points.find(t=>t.startsWith('Сверить в таблице'));
+ const dates=changed.filter(x=>!x.extra).sort((a,b)=>proposed(a).localeCompare(proposed(b)));
+ points.length=0;
+ if(extras.length)push('Запустить добор: '+extras.length+' '+plural(extras.length,'блогер','блогера','блогеров')+', первый выход '+dateLabel(extras.map(eventDay).sort()[0])+'. Отправить бриф, согласовать даты и доставку вещей.');
+ if(dates.length)push('Согласовать новые даты: '+dates.slice(0,3).map(x=>mini(x)+' '+dateLabel(proposed(x))).join(', ')+(dates.length>3?' и ещё '+(dates.length-3):'')+'.');
+ if(fact)push(fact);
+ if(clashes.length)push('Развести по разным дням выходы '+formatDays(clashes.map(([i])=>day(i)))+'.');
+ if(wave)push(wave);
+ }
  if(!list.some(canMove)&&!uncertain.length){points.length=0;push('Публикации завершены. Новых переносов нет.')}
- text.push(...points);if(uncertain.length)text.push('Сверить факт',...uncertain.map(x=>mini(x)+(x.pl?' · '+x.pl:'')));if(changed.length)text.push('Изменения по датам',...changed.map(movement));if(extras.length)text.push('Дополнительные авторы',...extras.map(x=>mini(x)+' — '+dateLabel(eventDay(x))));
+ text.push(...points);if(uncertain.length)text.push('Сверить факт',...uncertain.map(x=>mini(x)+(x.pl?' · '+x.pl:'')));if(changed.length)text.push('Изменения по датам',...changed.map(movement));if(extras.length)text.push('Добор',...extras.map(x=>mini(x)+' — '+dateLabel(eventDay(x))));
  if(draft)text.push('Слоты по дням',...future.slice().sort((a,b)=>eventDay(a).localeCompare(eventDay(b))).map(x=>dateLabel(eventDay(x))+' — '+x.n));
  const blocks=[];
  if(points.length>3)blocks.push(actionBlock('Что ещё решить','',' <ul class="todo">'+points.slice(3).map(t=>'<li>'+esc(t)+'</li>').join('')+'</ul>',true));
  if(uncertain.length)blocks.push(actionBlock('Сверить факт в таблице блогеров',uncertain.length,'<div class="chips">'+uncertain.map(x=>'<span>'+esc(mini(x))+(x.pl?'<small>'+esc(x.pl)+'</small>':'')+'</span>').join('')+'</div>',true));
  if(changed.length)blocks.push(actionBlock('Переносы и новые даты',changed.length,dayGroups(changed,mini,x=>x.d&&x.d>=today()?'было '+dateLabel(x.d):'новая дата')));
- if(extras.length)blocks.push(actionBlock('Дополнительные авторы',extras.length,dayGroups(extras,mini)));
+ if(extras.length)blocks.push(actionBlock('Добор',extras.length,dayGroups(extras,mini)));
  if(draft)blocks.push(actionBlock('Слоты по дням',future.length,dayGroups(future,x=>x.n),true));
  const visible=points.slice(0,3);
  const [mood,caption]=shushukiState(list,clashes,uncertain,first,changed);
- return '<aside class="advice"><div class="line"><div class="mascot-title"><img src="shushuki/'+mood+'.webp" width="81" height="54" data-mood="'+mood+'" alt=""><div><h3>Что сделать</h3>'+(caption?'<small>'+esc(caption)+'</small>':'')+'</div></div><div class="actions">'+(mode==='suggest'&&undoState?.id===active&&undoState?.month===month&&undoState.version===p.version?btn('backmove','Отменить перенос','bare'):'')+btn('copy','Скопировать','bare')+'</div></div><div class="pointset">'+visible.map(t=>'<p>'+esc(t)+'</p>').join('')+'</div>'+(text.length>visible.length?'<details><summary>Все действия по датам</summary><div class="plan">'+blocks.join('')+'</div></details>':'')+'<textarea id="copyText" hidden>'+esc(monthLabel(month)+' · '+p.name+'\n'+text.map(t=>['Сверить факт','Изменения по датам','Дополнительные авторы','Слоты по дням'].includes(t)?'\n'+t:t).join('\n'))+'</textarea></aside>'
+ return '<aside class="advice"><div class="line"><div class="mascot-title"><img src="shushuki/'+mood+'.webp" width="81" height="54" data-mood="'+mood+'" alt=""><div><h3>Что сделать</h3>'+(caption?'<small>'+esc(caption)+'</small>':'')+'</div></div><div class="actions">'+(mode==='suggest'&&undoState?.id===active&&undoState?.month===month&&undoState.version===p.version?btn('backmove','Отменить перенос','bare'):'')+btn('copy','Скопировать','bare')+'</div></div><div class="pointset">'+visible.map(t=>'<p>'+esc(t)+'</p>').join('')+'</div>'+(text.length>visible.length?'<details><summary>Все действия по датам</summary><div class="plan">'+blocks.join('')+'</div></details>':'')+'<textarea id="copyText" hidden>'+esc(monthLabel(month)+' · '+p.name+'\n'+text.map(t=>['Сверить факт','Изменения по датам','Добор','Слоты по дням'].includes(t)?'\n'+t:t).join('\n'))+'</textarea></aside>'
 }
 function plural(n,a,b,c){return n%100>=11&&n%100<=14?c:n%10===1?a:[2,3,4].includes(n%10)?b:c}
 function waves(list){
