@@ -177,14 +177,16 @@ const demandSets={
  [[10,12,9],'Сравните зимние категории до выбора товара для брифа. Сценарий «носить до весны» проверяем по продажам и остаткам.','Сверьте наличие размеров, скидки и выкуп по категориям.']
  ]
 };
-let market=winterSnapshot,lastMarket=0;
+let market=winterSnapshot,lastMarket=0,brand=[];
 async function refreshMarket(){
  if(!projects||Date.now()-lastMarket<3600000)return;
  lastMarket=Date.now();
  try{
   const res=await fetch(marketUrl,{credentials:'omit',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(12000)});
   if(!res.ok)return;
-  const data=(await res.json()).volna_weekly;
+  const json=await res.json(),data=json.volna_weekly;
+  const first=!brand.length;
+  brand=(json.series||[]).filter(s=>typeof s?.phrase==='string'&&s.phrase.startsWith('Снежная королева')&&s.daily);
   const updated={};
   for(const q of searchTerms){
    updated[q]={...market[q]};
@@ -193,6 +195,7 @@ async function refreshMarket(){
    }
   }
   market=updated;
+  if(first&&brand.length&&p&&!$('#root').hidden&&!$('#modal').open&&!document.querySelector('.bubble.dragging'))render();
  }catch{lastMarket=Date.now()-3300000}
 }
 const seasonYears=[2023,2024,2025,2026];
@@ -509,6 +512,16 @@ function recommendations(){
  return '<aside class="advice"><div class="line"><div class="mascot-title"><img src="shushuki/'+mood+'.webp" width="81" height="54" data-mood="'+mood+'" alt=""><div><h3>Что сделать</h3>'+(caption?'<small>'+esc(caption)+'</small>':'')+'</div></div><div class="actions">'+(mode==='suggest'&&undoState?.id===active&&undoState?.month===month&&undoState.version===p.version?btn('backmove','Отменить перенос','bare'):'')+btn('copy','Скопировать','bare')+'</div></div><div class="pointset">'+visible.map(t=>'<p>'+esc(t)+'</p>').join('')+'</div>'+(text.length>visible.length?'<details><summary>Все действия по датам</summary><div class="plan">'+blocks.join('')+'</div></details>':'')+'<textarea id="copyText" hidden>'+esc(monthLabel(month)+' · '+p.name+'\n'+text.map(t=>['Сверить факт','Изменения по датам','Добор','Слоты по дням'].includes(t)?'\n'+t:t).join('\n'))+'</textarea></aside>'
 }
 function plural(n,a,b,c){return n%100>=11&&n%100<=14?c:n%10===1?a:[2,3,4].includes(n%10)?b:c}
+function brandTrack(days,cell,axis){
+ if(active!=='sq')return '';
+ const num=(s,d)=>Number.isSafeInteger(s.daily[d])&&s.daily[d]>=0?s.daily[d]:null;
+ const sums=days.map(d=>{const v=brand.map(s=>num(s,d)).filter(n=>n!==null);return v.length&&num(brand[0],d)!==null?v.reduce((a,b)=>a+b,0):null});
+ const last=days.filter((d,i)=>sums[i]!==null).at(-1);if(!last)return '';
+ const top=Math.max(1,...sums.filter(n=>n!==null)),thousands=n=>(n/1000).toFixed(1).replace('.',',')+'т';
+ return axis('Запросы бренда','Вордстат · по '+dateLabel(last),days.map((d,i)=>{const n=sums[i];if(n===null)return cell(d,'');
+  const hint=dateLabel(d)+' · '+fmt(n)+' запросов\n'+brand.map(s=>s.phrase+': '+(num(s,d)===null?'нет данных':fmt(num(s,d)))).join('\n');
+  return cell(d,'<div class="bar brandbar" title="'+esc(hint)+'" style="height:'+Math.max(3,62*n/top)+'px"><small>'+thousands(n)+'</small></div>')}).join(''),'bars queries')
+}
 function waves(list){
  const days=Array.from({length:nDays()},(_,i)=>day(i+1)),groups=days.map(d=>list.filter(x=>dateOf(x)===d)),top=Math.max(1,...groups.map(sum));
  let ticks='',bars='',bands='',marked=warn(list).map(a=>a[0]);
@@ -531,7 +544,7 @@ function waves(list){
  }).join(''),'slot')
  }).join(''),'lane lane'+t)
  }
- return '<div class="pan"><div class="wavegrid" style="--cols:'+days.length+'">'+periodBar()+axis('Просмотры','прогноз в день',bars,'bars')+axis('День месяца','',ticks,'ticks')+bands+'</div></div><div class="tip" hidden></div>'
+ return '<div class="pan"><div class="wavegrid" style="--cols:'+days.length+'">'+periodBar()+axis('Просмотры','прогноз в день',bars,'bars')+axis('День месяца','',ticks,'ticks')+bands+brandTrack(days,cell,axis)+'</div></div><div class="tip" hidden></div>'
 }
 function attachWaves(){
  const pan=$('.pan');if(!pan)return;

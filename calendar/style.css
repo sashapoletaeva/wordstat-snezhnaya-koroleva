@@ -122,3 +122,5 @@ nav .brand img{width:126px;height:auto;margin:0}
  .advice>.line .actions{margin-left:auto}
 }
 @media(max-width:440px){.cast{gap:8px}.cast span{font-size:12px}.advice .mascot-title small{max-width:230px}}
+.bar.brandbar{background:#9aa9c4;border-radius:4px 4px 0 0}.bars.queries .bar small{font-size:9px;font-weight:540;color:var(--muted)}
+.wavegrid .bars.queries{height:auto;min-height:108px}.bars.queries .axis{padding-block:8px}.bars.queries .cell{padding-bottom:6px}
