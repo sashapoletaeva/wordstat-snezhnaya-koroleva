@@ -1,0 +1,27 @@
+// Volna Influence. Создайте отдельный проект Apps Script и запустите connectVolna один раз.
+const sheetId = 'SHEET_ID', key = 'SYNC_KEY', endpoint = 'PUSH_URL';
+function connectVolna(){
+  syncVolna();
+  if (!ScriptApp.getProjectTriggers().some(t=>t.getHandlerFunction()==='syncVolna'))
+    ScriptApp.newTrigger('syncVolna').timeBased().everyMinutes(30).create();
+}
+function syncVolna(){
+  const tabs={};
+  SpreadsheetApp.openById(sheetId).getSheets().forEach(sheet=>{
+    const name=sheet.getName();
+    if(/запас|пересечен|отч[её]т|селебрити/i.test(name))return;
+    if(sheet.getLastRow()<2||!sheet.getLastColumn())return;
+    const rows=sheet.getRange(1,1,Math.min(sheet.getLastRow(),4000),Math.min(sheet.getLastColumn(),60)).getDisplayValues();
+    const clean=x=>x.toLowerCase().replace(/[^а-яa-z0-9]/g,'');
+    const h=rows.slice(0,30).findIndex(r=>r.some(x=>/^(блогер|автор|ник|инфлюенсер|blogger|name|блогерканал)$/.test(clean(x))));
+    if(h<0)return;
+    const cols=rows[h].map((x,i)=>/^(блогер|автор|ник|инфлюенсер|blogger|name|блогерканал|площадка|платформа|соцсеть|статуспубликации|статус|датавыходаплан|датавыходафакт|датавыхода|дата|датапубликации|плановаядата|фактическаядата|прогнозпросмотров|просмотры|охватпрогноз|прогнозохвата|охват|views|reach)$/.test(clean(x))?i:-1).filter(i=>i>=0);
+    if(cols.length>=2){
+      const idx=rows[h].findIndex(x=>/^(платформа|площадка)$/.test(clean(x)));
+      const profile=rows[h].findIndex(x=>clean(x)==='ссылка');
+      tabs[name]=rows.slice(h).map(r=>cols.map(i=>i===idx&&!r[i]&&profile>=0&&/^https?:/.test(r[profile])?'Другая':r[i])).filter(r=>r.some(Boolean));
+    }
+  });
+  if(!Object.keys(tabs).length)throw Error('Не найдены поля плана');
+  UrlFetchApp.fetch(endpoint,{method:'post',contentType:'application/json',payload:JSON.stringify({sheet:sheetId,key,tabs})});
+}
