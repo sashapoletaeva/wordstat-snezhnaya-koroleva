@@ -2,6 +2,7 @@ import datetime as dt
 import json
 import os
 import urllib.request
+from winter import winter_counts
 from pathlib import Path
 
 phrases = ["Снежная королева " + suffix for suffix in (
@@ -40,4 +41,9 @@ for phrase in phrases:
     except urllib.error.HTTPError as error:
         print(f"Daily request for {phrase}: HTTP {error.code}. Preserving saved dates.")
     data["series"].append(dict(phrase=phrase, monthly=monthly, daily=daily))
+data["volna_weekly"] = old.get("volna_weekly", {})
+try:
+    data["volna_weekly"] = winter_counts(fetch, data["volna_weekly"], today)
+except Exception as error:
+    print("Keeping last Volna snapshot:", type(error).__name__)
 path.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
