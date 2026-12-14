@@ -26,3 +26,43 @@ dialog{padding:0;border:0;border-radius:20px;width:min(640px,95vw);max-height:90
 @media(min-width:1000px){.page{padding-top:22px}.idea{margin:6px 0 16px}.tools{padding-top:14px}.metrics{padding-bottom:11px}.bars{height:94px}.lane0{min-height:84px}.wavegrid .slot{padding-block:10px}.advice{margin-top:11px}.advice .pointset{margin-top:6px}}
 .periods{background:#fff;align-items:stretch}.period{display:flex;flex-direction:column;justify-content:center;text-align:left;border:0;border-left:2px solid white;padding:9px 10px 10px;border-radius:0;color:#173b77;gap:3px;box-shadow:inset 0 3px var(--stripe);background:var(--back)}.period b{font-size:clamp(12px,1vw,15px);font-weight:620;letter-spacing:-.02em;line-height:1.26}.period small{font-size:11px;color:inherit;opacity:.85}.period:hover{box-shadow:inset 0 0 0 2px var(--stripe);color:inherit}.period0{--back:#eaf1ff;--stripe:#91b3fe}.period1{--back:#e3f6f3;--stripe:#78ccbf;color:#106058}.period2{--back:#f2efff;--stripe:#b3a5ef;color:#503b8a}.period3{--back:#fff0e8;--stripe:#f7b190;color:#893c24}.task{padding:16px;background:#edf3ff;border-radius:10px}.task h3{margin:8px 0}.task button{margin-top:7px;color:var(--blue)}.periods .axis{padding-block:7px}.wavegrid:has(.periods){min-width:1100px}.periods .period{min-height:60px}.bubble.fixed{cursor:pointer}.advice{margin-bottom:5px}
 @media(max-width:850px){.periods .period{padding:9px 7px}.periods .period b{font-size:13px}.periods .period small{font-size:10px}}
+
+.evidence{background:#f3f7fd;padding:17px}
+.evidence>summary{font-size:17px;letter-spacing:-.3px}
+.evidence p,.evidence label{font-size:14px;line-height:1.45}
+.evidence .termLabel{display:block;color:var(--muted);font-size:12px}
+.termLabel select{display:block;margin-top:6px;width:100%;font-size:15px;color:var(--ink);font-weight:600;white-space:nowrap;text-overflow:ellipsis}
+.evidence #trend{background:#fff;border:1px solid var(--line);border-radius:14px;padding:14px;margin-top:10px}
+.signals,.plotHead,.plotMonths,.plotKey{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap}
+.evidence small,.plotKey,.plotMonths{color:var(--muted);font-size:11.5px}
+.signals b{font-size:12px;padding:4px 8px;border-radius:6px}
+.stable{color:#006454;background:#dff7ee}.low{color:#944120;background:#fff0e8}
+.yearPills{display:flex;gap:3px;margin:12px 0 15px;background:#f0f4fa;padding:3px;border-radius:9px}
+.yearPills button{padding:5px 0;flex:1;background:none;font-size:13px;border:0;border-radius:7px;color:var(--muted)}
+.yearPills button[aria-pressed=true]{color:var(--blue);background:white;box-shadow:0 1px 5px #1134531a}
+.plotHead{font-size:13px;margin:4px 0 9px;min-height:20px}
+.weekPlot{display:flex;position:relative;isolation:isolate;height:116px;align-items:stretch;border-bottom:1px solid #d6dfec;background:repeating-linear-gradient(to top,#fff 0 28px,#eff4fc 28px 29px);overflow:hidden}
+.window{position:absolute;height:100%;background:#c9e7e2a8;border-inline:1px solid #81ccbf;z-index:-1}
+.weekPlot .weekbar{position:relative;background:transparent;display:flex;flex:1;align-items:flex-end;justify-content:center;border:none;padding:0;min-width:0;border-radius:0}
+.weekbar i{display:block;width:63%;background:#9db6fa;border-radius:4px 4px 0 0}
+.weekbar.missing i{border-radius:0;border-top:3px dotted #a7b3c9}
+.weekbar.maximum i{background:var(--blue)}
+.weekbar:hover i,.weekbar:focus i{background:var(--sea)}
+.weekbar:focus-visible{outline:2px solid var(--sea);outline-offset:-2px}
+.plotMonths{display:grid;grid-template-columns:repeat(3,1fr);text-align:center;margin:5px 0}
+.plotKey{justify-content:center;gap:9px;margin:8px 0 14px}
+.plotKey span:before{content:'';display:inline-block;width:10px;height:9px;background:#c9e7e2;margin-right:5px}
+.plotKey span:nth-child(2):before{background:var(--blue)}
+.plotKey span:nth-child(3):before{height:3px;background:none;border-top:3px dotted #a7b3c9}
+.peakRows,.brandGrid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;padding:12px 0 2px;border-top:1px solid var(--line)}
+.peakRows>div,.brandGrid>div{display:grid;gap:3px;align-content:start}
+.peakRows b{font-size:13px}.brandGrid{grid-template-columns:repeat(2,1fr)}
+p.roleGuide{padding:12px 0 0;margin-top:10px;color:#213b72;border-top:1px solid var(--line);font-size:13px}
+.evidence .research{background:none;padding:0;font-size:13px}
+.brandCheck{border-top:1px solid #d8e2f1;padding-top:13px}
+.brandCheck>*+*,.brandCheck p,#brandStats>*+*{margin-top:7px}
+.brandCheck button{color:var(--blue);font-size:14px;padding:5px 0}
+.evidence #brandStats:empty{display:none}
+@media(max-width:540px){section .evidence{padding:11px}.evidence #trend{padding:10px}.peakRows{grid-template-columns:1fr;gap:6px}.peakRows>div{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap}.peakRows b{font-size:12px}.evidence small,.plotMonths,.plotKey{font-size:10px}.yearPills button{font-size:11px}.weekPlot{height:98px}.plotHead{font-size:12px}.plotHead small{width:100%}.termLabel select{font-size:14px}}
+
+.evidence details:not([open])>summary:after{content:" ＋"}.evidence .research{margin-top:14px}
