@@ -1,6 +1,5 @@
 'use strict';
 const $=q=>document.querySelector(q),esc=s=>String(s??'').replace(/[<>"'&]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-$('.sea').innerHTML='<svg viewBox="0 0 1440 860" preserveAspectRatio="xMidYMid slice" fill="none">'+Array.from({length:36},(_,i)=>'<path d="M-140 '+(150+i*17)+' C 230 '+(-140+i*18)+' 290 '+(960-i*9)+' 680 '+(560+i*8)+' S 1230 '+(60+i*20)+' 1600 '+(420+i*12)+'" stroke="'+(i%9?'#9db9fb':'#3262ff')+'" stroke-width="'+(i%9?1.1:2.1)+'"/>').join('')+'</svg>';
 let projects,active='sq',p,month,mode='plan',view='wave',timer,busy=false;
 const pages=location.origin==='https://sashapoletaeva.github.io';
 const apiRoot=pages?'https://cy641608.tw1.ru/volna/':new URL('.',location.href).href;
@@ -109,7 +108,7 @@ function listing(l){return '<div class="list">'+[...l].sort((a,b)=>(dateOf(a)||'
 function render(){
  renderedOn=today();reflectAddress();
  let l=rows(),waiting=l.filter(waitingForDate),needs=factList(),alerts=warn(l),done=l.filter(published),planned=l.filter(x=>dateOf(x)&&!needsFact(x)&&!published(x)),draft=l.every(x=>x.draft);
- $('#root').innerHTML='<nav><div class="wrap"><button data-a="logos" class="brand" title="Варианты логотипа"><img src="wave.svg" width="46" alt="">volna <em>influence</em></button><div class="actions">'+btn('help','Как пользоваться','bare')+btn('source','Источники')+btn('import','＋ План','blue')+btn('logout','Выйти','bare')+'</div></div></nav>'+
+ $('#root').innerHTML='<nav><div class="wrap"><button data-a="logos" class="brand" title="Логотип и Шушуки"><img src="shushuki/volna.svg" alt="Volna Influence" width="126" height="45"></button><div class="actions">'+btn('help','Как пользоваться','bare')+btn('source','Источники')+btn('import','＋ План','blue')+btn('logout','Выйти','bare')+'</div></div></nav>'+
  '<div class="wrap page"><div class="line"><select class="name" aria-label="Проект" id="project">'+opts(Object.entries(projects).map(([id,o])=>[id,o.name]),active)+'</select><div class="actions">'+btn('brief','Бриф и сценарии')+btn('csv','Скачать CSV ↓')+'</div></div>'+
  '<details class="idea"><summary>Крупные знакомят с брендом, средние помогают выбрать, малые подводят к покупке. <strong>О подходе</strong></summary>'+method+'</details>'+
  '<div class="board"><div class="line tools">'+tabs()+'<div class="actions"><select class="modepick" id="view" aria-label="Вид">'+opts([['wave','Кружки'],['grid','Календарь'],['list','Список']],view)+'</select>'+(l.some(canMove)?btn('auto','Собрать волну','blue'):'')+'</div></div>'+
@@ -117,7 +116,7 @@ function render(){
  (view==='wave'?waves(l):view==='grid'?calendar(l):listing(mode==='suggest'?l.filter(x=>!needsFact(x)):l))+
  (view==='wave'&&waiting.length?'<div class="tray"><small>Без даты</small>'+waiting.map(x=>btn('item:'+x.id,dot(tier(x))+esc(mini(x)))).join('')+'</div>':'')+
  '<div class="line foot"><div>'+(view==='wave'&&l.some(canMove)?'Нажмите на волну для брифа. Переносить можно с '+dateLabel(earliestDay())+'.':tiers.map((t,i)=>l.some(x=>tier(x)===i)?dot(i)+t:'').join(''))+'</div><small>'+(view==='wave'?'Размер — прогноз · ✓ факт · ? сверить'+(mode==='suggest'?' · контур — перенос · пунктир — кандидат':''):'✓ Вышло · Сумма за день — прогноз просмотров')+'</small></div></div>'+recommendations()+
- '<div class="line below"><button data-a="source" class="bare">'+esc(p.stamp)+' ↗</button>'+btn('logos','Варианты логотипа','bare')+'</div></div>';
+ '<div class="line below"><button data-a="source" class="bare">'+esc(p.stamp)+' ↗</button>'+btn('logos','Логотип и Шушуки','bare')+'</div></div>';
  $('#project').onchange=e=>choose(e.target.value);$('#month').onchange=e=>{month=e.target.value;mode=active==='sq'&&month==='2027-01'?'suggest':'plan';focusMove=null;scrollLeft=0;render()};
  $('#view').onchange=e=>{view=e.target.value;render()};attachWaves();
  document.querySelectorAll('.event[draggable=true]').forEach(el=>el.ondragstart=e=>e.dataTransfer.setData('text/plain',el.dataset.a.slice(5)));
@@ -426,6 +425,17 @@ function dayGroups(items,name,note){
  return days.map(d=>'<div class="dayrow"><time>'+dateLabel(d)+'<small>'+['вс','пн','вт','ср','чт','пт','сб'][new Date(d+'T12:00:00').getDay()]+'</small></time><ul>'+items.filter(x=>proposed(x)===d).map(x=>'<li>'+esc(name(x))+(note&&note(x)?'<small>'+esc(note(x))+'</small>':'')+'</li>').join('')+'</ul></div>').join('')
 }
 function actionBlock(title,count,body,wide){return '<div class="block'+(wide?' wide':'')+'"><h4>'+title+(count?'<span>'+count+'</span>':'')+'</h4>'+body+'</div>'}
+function shushukiState(list,clashes,uncertain,first,changed){
+ if(clashes.length)return ['busy','Проверьте выходы на '+dateLabel(day(clashes[0][0]))];
+ if(mode==='suggest'&&first&&moved(first))return ['move','Новая дата в предложении · '+dateLabel(proposed(first))];
+ if(uncertain.length)return ['wait','Ждём подтверждения выходов'];
+ if(list.some(waitingForDate))return ['wait','Осталось согласовать даты'];
+ if(mode==='suggest'&&changed.length)return ['move','Есть изменения в датах'];
+ if(list.some(x=>canMove(x)&&dateOf(x)===today()))return ['wait','Ждём сегодняшние публикации'];
+ if(list.length&&list.every(published))return ['good','Все публикации вышли'];
+ if(list.some(x=>canMove(x)&&dateOf(x)))return ['good','Даты расставлены без конфликтов'];
+ return ['whisper',''];
+}
 function recommendations(){
  const all=p.rows.filter(x=>x.month===month),list=rows(),changed=all.filter(moved).sort((a,b)=>p.moves[a.id].localeCompare(p.moves[b.id])),extras=all.filter(x=>x.extra&&proposed(x)),future=list.filter(x=>canMove(x)&&proposed(x)),draft=future.length&&list.every(x=>x.draft);
  const points=[],text=[],push=s=>points.push(s);
@@ -485,7 +495,8 @@ function recommendations(){
  if(extras.length)blocks.push(actionBlock('Дополнительные авторы',extras.length,dayGroups(extras,mini)));
  if(draft)blocks.push(actionBlock('Слоты по дням',future.length,dayGroups(future,x=>x.n),true));
  const visible=points.slice(0,3);
- return '<aside class="advice"><div class="line"><h3>Что сделать</h3><div class="actions">'+(mode==='suggest'&&undoState?.id===active&&undoState?.month===month&&undoState.version===p.version?btn('backmove','Отменить перенос','bare'):'')+btn('copy','Скопировать','bare')+'</div></div><div class="pointset">'+visible.map(t=>'<p>'+esc(t)+'</p>').join('')+'</div>'+(text.length>visible.length?'<details><summary>Все действия по датам</summary><div class="plan">'+blocks.join('')+'</div></details>':'')+'<textarea id="copyText" hidden>'+esc(monthLabel(month)+' · '+p.name+'\n'+text.map(t=>['Сверить факт','Изменения по датам','Дополнительные авторы','Слоты по дням'].includes(t)?'\n'+t:t).join('\n'))+'</textarea></aside>'
+ const [mood,caption]=shushukiState(list,clashes,uncertain,first,changed);
+ return '<aside class="advice"><div class="line"><div class="mascot-title"><img src="shushuki/'+mood+'.webp" width="81" height="54" data-mood="'+mood+'" alt=""><div><h3>Что сделать</h3>'+(caption?'<small>'+esc(caption)+'</small>':'')+'</div></div><div class="actions">'+(mode==='suggest'&&undoState?.id===active&&undoState?.month===month&&undoState.version===p.version?btn('backmove','Отменить перенос','bare'):'')+btn('copy','Скопировать','bare')+'</div></div><div class="pointset">'+visible.map(t=>'<p>'+esc(t)+'</p>').join('')+'</div>'+(text.length>visible.length?'<details><summary>Все действия по датам</summary><div class="plan">'+blocks.join('')+'</div></details>':'')+'<textarea id="copyText" hidden>'+esc(monthLabel(month)+' · '+p.name+'\n'+text.map(t=>['Сверить факт','Изменения по датам','Дополнительные авторы','Слоты по дням'].includes(t)?'\n'+t:t).join('\n'))+'</textarea></aside>'
 }
 function plural(n,a,b,c){return n%100>=11&&n%100<=14?c:n%10===1?a:[2,3,4].includes(n%10)?b:c}
 function waves(list){
@@ -625,7 +636,9 @@ async function checkPending(force=false){
  await save(updated(prev,rr,{at:tab.at||Math.floor(Date.now()/1000),hourly:false,synced:!!tab.at,stamp:'Google Sheets · '+(tab.at?new Date(tab.at*1000).toLocaleString('ru-RU',{timeZone:'Europe/Moscow'})+' МСК':stamp())}),'Получены свежие данные трекера',id)
 }
 function logoScreen(){
- openBox('Логотипы volna influence','<p>Три варианта для обсуждения. Нажмите на вариант, чтобы скачать SVG.</p>'+[1,2,3].map(i=>'<a class="logoOption" href="logo'+i+'.svg" download><img alt="volna influence, вариант '+i+'" src="logo'+i+'.svg"></a>').join(''))
+ const poses=[['whisper','Делятся секретом'],['good','План собран'],['busy','День перегружен'],['move','Перенос даты'],['wait','Ждём публикацию']];
+ const links=poses.map(([key,name])=>'<a href="shushuki/'+key+'.webp" download="volna-'+key+'.webp"><img src="shushuki/'+key+'.webp" alt=""><span>'+name+' ↓</span></a>').join('');
+ openBox('Логотип и Шушуки','<div class="blueKit"><img src="shushuki/icon.svg" alt="Иконка"><img src="shushuki/volna.svg" alt="Volna Influence"></div><p><a href="shushuki/volna.svg" download>Логотип SVG ↓</a>　<a href="shushuki/icon.svg" download>Иконка SVG ↓</a></p><div class="cast">'+links+'</div><details><summary>Предыдущие варианты логотипа</summary>'+[1,2,3].map(i=>'<a class="logoOption" href="logo'+i+'.svg" download><img alt="volna influence, вариант '+i+'" src="logo'+i+'.svg"></a>').join('')+'</details>')
 }
 document.addEventListener('click',async e=>{
  const b=e.target.closest('[data-a]');if(!b||busy)return;
