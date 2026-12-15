@@ -38,14 +38,15 @@ function combine(tabs,base){
  for(let [tab,rr] of Object.entries(tabs)){
  if(!Array.isArray(rr))continue;
  let i=rr.slice(0,30).findIndex(r=>headers(r).name>=0);if(i<0)continue;
- let h=headers(rr[i]),m=mFrom(tab,base),last='',parentDate='',isStatus=/статус реализации/i.test(tab),mp=/^мп|медиаплан/i.test(tab);
+ let h=headers(rr[i]),m=mFrom(tab,base),last='',parentDate='',isStatus=/статус реализации/i.test(tab),mp=/^мп|медиаплан/i.test(tab),skip=false;
  if(/отч[её]т|резерв/i.test(tab))continue;
  if(hasStatus&&/^мп( #\d+)?$/i.test(tab)&&Object.keys(tabs).some(t=>/^мп /i.test(t)&&mFrom(t,'0000-00')!=='0000-00'))continue;
  if(hasStatus&&!isStatus&&!mp&&h.v<0)continue;
  if(h.plan<0&&h.fact<0&&h.v<0)continue;
  for(let row of rr.slice(i+1)){
  const n=textOf(row[h.name]),pl=textOf(row[h.pl]),v=number(row[h.v]),st=textOf(row[h.status]),raw=textOf(row[h.plan]),fr=textOf(row[h.fact]);
- if(/^(перенос на|запас|итого|только 20|добор на)/i.test(n)){last='';if(isStatus||mp)break;continue}
+ if(/^(перенос на|запас|итого|только 20|добор на|несогласованн)/i.test(n)){last='';if(mp&&!isStatus){skip=!/^добор на/i.test(n);continue}if(isStatus)break;continue}
+ if(skip)continue;
  if(!pl&&!v&&!raw&&!fr&&n){m=mFrom(n,m);last='';continue}
  if(n){last=n;parentDate=raw}
  if(!last||/^блогер$/i.test(last)||(!n&&!pl&&(!v||isStatus)))continue;
