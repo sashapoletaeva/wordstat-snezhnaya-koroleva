@@ -58,7 +58,7 @@ const status=x=>published(x)?'Вышло':needsFact(x)?'Сверить факт'
 const factList=()=>rows().filter(needsFact).sort((a,b)=>(planEnd(b)||p.moves[b.id]||'').localeCompare(planEnd(a)||p.moves[a.id]||'')||b.v-a.v);
 const factHint=x=>x.check||x.done?'Сверьте статус и дату факта в таблице блогеров.': 'Уточните, вышла ли публикация. Если да, отметьте статус и дату факта в таблице блогеров. Если нет, согласуйте новую дату и обновите план в таблице блогеров.';
 let renderedOn='';
-const sum=l=>l.reduce((s,x)=>s+x.v,0),nDays=()=>new Date(+month.slice(0,4),+month.slice(5),0).getDate(),day=d=>month+'-'+pad(d);
+const fv=x=>Number.isFinite(p.fact?.[x.id])?p.fact[x.id]:x.v,sum=l=>l.reduce((s,x)=>s+fv(x),0),nDays=()=>new Date(+month.slice(0,4),+month.slice(5),0).getDate(),day=d=>month+'-'+pad(d);
 const opts=(list,x)=>list.map(([id,n])=>'<option value="'+esc(id)+'" '+(id===x?'selected':'')+'>'+esc(n)+'</option>').join('');
 const btn=(a,t,c='')=>'<button class="'+c+'" data-a="'+esc(a)+'">'+t+'</button>',dot=(i)=>'<i class="sw" style="--c:'+colors[i]+'"></i>';
 const aliases={nov:['2026-11','plan'],dec:['2026-12','plan'],decp:['2026-12','suggest'],jan:['2027-01','suggest']};
@@ -100,7 +100,7 @@ function calendar(l){
  let html='<div class="grid">'+['Пн','Вт','Ср','Чт','Пт','Сб','Вс'].map(d=>'<div class="weekday">'+d+'</div>').join('');
  for(let i=1-first;i<=Math.ceil((first+count)/7)*7-first;i++){
  if(i<1||i>count){html+='<div class="blank"></div>';continue}
- let d=day(i),list=l.filter(x=>dateOf(x)===d).sort((a,b)=>b.v-a.v),v=sum(list);
+ let d=day(i),list=l.filter(x=>dateOf(x)===d).sort((a,b)=>fv(b)-fv(a)),v=sum(list);
  html+='<div class="day '+(d===today()?'now':'')+'" data-day="'+d+'"><div class="daytop"><b>'+i+'</b><small>'+(v?short(v):'')+'</small></div>'+(v?'<div class="volume" style="width:'+100*v/max+'%"></div>':'')+list.map(chip).join('')+'</div>'
  }return html+'</div>'
 }
@@ -112,7 +112,7 @@ function render(){
  '<div class="wrap page"><div class="line"><select class="name" aria-label="Проект" id="project">'+opts(Object.entries(projects).map(([id,o])=>[id,o.name]),active)+'</select><div class="actions">'+btn('brief','Бриф и сценарии')+btn('csv','Скачать CSV ↓')+'</div></div>'+
  '<details class="idea"><summary>Планируем размещения волнами: с паузами реклама продаёт лучше, чем в один день. <strong>О подходе</strong></summary>'+method+'</details>'+
  '<div class="board"><div class="line tools">'+tabs()+'<div class="actions"><select class="modepick" id="view" aria-label="Вид">'+opts([['wave','Кружки'],['grid','Календарь'],['list','Список']],view)+'</select>'+(l.some(canMove)?btn('auto','Собрать волну','blue'):'')+'</div></div>'+
- '<div class="metrics">'+(draft?'<b>Черновик · '+l.length+' '+plural(l.length,'слот','слота','слотов')+'</b>':'<b>Вышло '+done.length+' из '+l.filter(x=>!x.extra).length+'</b>')+'<span>Впереди <b>'+planned.filter(x=>!x.extra).length+'</b>'+(planned.some(x=>x.extra)?' + '+planned.filter(x=>x.extra).length+' '+plural(planned.filter(x=>x.extra).length,'кандидат','кандидата','кандидатов'):'')+' · прогноз просмотров <b>'+short(sum(planned))+'</b></span>'+btn('waiting','Без даты · '+waiting.length)+(needs.length?btn('facts','Сверить факт · '+needs.length,'att'):'')+(alerts.length?btn('review','В один день · '+alerts.length,'att'):'')+(mode==='suggest'&&l.some(moved)?btn('reset','Сбросить переносы'):'')+'</div>'+
+ '<div class="metrics">'+(draft?'<b>Черновик · '+l.length+' '+plural(l.length,'слот','слота','слотов')+'</b>':'<b>Вышло '+done.length+' из '+l.filter(x=>!x.extra).length+'</b>')+'<span>Впереди <b>'+planned.filter(x=>!x.extra).length+'</b>'+(planned.some(x=>x.extra)?' + '+planned.filter(x=>x.extra).length+' '+plural(planned.filter(x=>x.extra).length,'кандидат','кандидата','кандидатов'):'')+' · прогноз просмотров <b>'+short(sum(planned))+'</b>'+(done.some(x=>Number.isFinite(p.fact?.[x.id]))?' · факт <b>'+short(sum(done))+'</b>':'')+'</span>'+btn('waiting','Без даты · '+waiting.length)+(needs.length?btn('facts','Сверить факт · '+needs.length,'att'):'')+(alerts.length?btn('review','В один день · '+alerts.length,'att'):'')+(mode==='suggest'&&l.some(moved)?btn('reset','Сбросить переносы'):'')+'</div>'+
  (view==='wave'?waves(l):view==='grid'?calendar(l):listing(mode==='suggest'?l.filter(x=>!needsFact(x)):l))+
  (view==='wave'&&waiting.length?'<div class="tray"><small>Без даты</small>'+waiting.map(x=>btn('item:'+x.id,dot(tier(x))+esc(mini(x)))).join('')+'</div>':'')+
  '<div class="line foot"><div>'+(view==='wave'&&l.some(canMove)?'Нажмите на волну для брифа. Переносить можно с '+dateLabel(earliestDay())+'.':tiers.map((t,i)=>l.some(x=>tier(x)===i)?dot(i)+t:'').join(''))+'</div><small>'+(view==='wave'?'Размер — прогноз · ✓ факт · ? сверить'+(mode==='suggest'?' · контур — перенос · пунктир — кандидат':''):'✓ Вышло · Сумма за день — прогноз просмотров')+'</small></div></div>'+recommendations()+
@@ -171,10 +171,9 @@ const demandSets={
  [[4,5,3],'К 19 декабря акцент смещаем с выбора платья на готовый образ. Покажите одну вещь дома и в ресторане, добавьте аксессуар в подарок. В последние дни предлагайте самовывоз только после проверки наличия и часов работы.','Сравните покупки платьев и аксессуаров с переходами из примерок.']
  ],
  '2027-01':[
- [[8,9,10],'Покупка для себя — гипотеза. Спрос на распродажи помогает выбрать время для подборки, но не раскрывает мотив покупки.','Сверьте даты скидок и повторные визиты в каталог.'],
- [[11,8,9],'Запросы про офисное платье и зимние категории помогают выбрать вещи для образов. Они не доказывают, что покупку сделают именно на каникулах.','Сверьте клики по размерам, бронирования, визиты в магазины и срок доставки.'],
- [[11,8],'Запросы про офисное платье помогают оценить сезонность. Привычку вернуться в офис именно на этой неделе нужно проверить.','Проверьте заказы деловой одежды и переходы по ссылкам стилистов.'],
- [[10,12,9],'Сравните зимние категории до выбора товара для брифа. Сценарий «носить до весны» проверяем по продажам и остаткам.','Сверьте наличие размеров, скидки и выкуп по категориям.']
+ [[3,5,4],'Интерес к новогодним подаркам в январе падает с 41 до 19 тыс. запросов в неделю, к платью на новый год — с 2 до 0,5 тыс. Поэтому подарки и праздничные образы ставим в первую неделю.','Сверьте заказы подарков и платьев до 9 января и самовывоз.'],
+ [[9,10,12],'Спрос на верхнюю одежду в январе почти не падает: шуба — 46–55 тыс. запросов в неделю, пуховик — 26–31 тыс., женская дублёнка — 14–19 тыс.','Сверьте переходы на категории, размеры в наличии и заказы по ссылкам.'],
+ [[8,9,10],'Запросы про зимнюю распродажу снижаются с 7 до 3,8 тыс. в неделю. Выходы нужно привязать к срокам скидок СК, которые ещё не подтверждены.','Сверьте даты скидок, остатки по размерам и повторные визиты в каталог.']
  ]
 };
 let market=winterSnapshot,lastMarket=0,brand=[];
@@ -389,10 +388,9 @@ const byPeriod={
  [19,31,'В чём встречать Новый год?','Образ на Новый год','Планы на вечер становятся конкретнее. Для ужина дома и для ресторана нужны разные образы. С 26 декабря важно, где забрать вещь сегодня: наличие, режим работы и срок выдачи сверяем перед публикацией.','Собрать два образа с одной вещью и добавить идею подарка из предыдущей волны.','На примерке разобрать посадку, длину и сочетание с уже знакомыми вещами.','Показать свой выбор, артикул и где можно примерить комплект.','Добавления в корзину и заказы вещей из примерки и самовывоза.','occasion']
  ],
  '2027-01':[
- [1,4,'Что выбрать для себя?','Подарок себе','На каникулах есть время вернуться к вещам, которые запомнились в декабре.','Со 2 января вернуться к декабрьскому образу и показать, что хочется оставить себе.','Объяснить, что из подборки подходит и для будней.','Сравнить актуальные цены и показать свой выбор.','Возвраты на карточки декабрьской подборки и заказы.','fashion'],
- [5,8,'В чём выйти после каникул?','Образы к первой рабочей неделе','Пока идут каникулы, есть время примерить или заказать вещи до выхода на работу. Это гипотеза.','Показать поход в магазин за образом на первую рабочую неделю.','Примерить и собрать несколько образов с одним жакетом, разобрать посадку и ткань.','С 6 по 8 января показать конкретную покупку, цену и дать ссылку или промокод.','Просмотры размеров, добавления в корзину и заказы до 9 января.','fashion'],
- [9,17,'Как это носить на работе?','Первая рабочая неделя','9 января остаётся время только на примерку или самовывоз. 10 января платные выходы не планируем: это последний день каникул.','С 11 января показать купленную вещь в рабочем образе.','Показать, как сочетать покупку с базовым гардеробом.','Показать полный образ, его стоимость и артикулы.','Переходы и заказы по каждому комплекту.','fashion'],
- [18,31,'Что буду носить до весны?','Покупки до весны','Покупатель оценивает, какие вещи пригодятся в ближайшие месяцы.','Показать любимую вещь в трёх ситуациях.','Разобрать состав, уход и сочетаемость.','Уточнить наличие, дать артикулы и показать цену.','Повторные переходы и покупки в течение двух недель.','fashion']
+ [1,8,'Подарки и платье на праздники','Подарки и праздничные образы','В первую неделю января ещё ищут новогодние подарки (около 41 тыс. запросов в неделю в январе 2026) и платье на праздники (около 2 тыс.). К 8 января спрос заметно падает.','Показать подарок или образ для праздничного стола и гостей. Срок самовывоза и наличие проверить до публикации.','Примерить платье или комплект и показать, с чем его носить в праздники.','До 8 января показать конкретную покупку, цену и дать ссылку. 9 января — только примерка или самовывоз.','Заказы и переходы по ссылкам до 9 января, самовывоз.','gifts'],
+ [9,17,'Шуба, пуховик или дублёнка: что выбрать?','Верхняя одежда','В январе спрос на верхнюю одежду почти не падает: шуба — 46–55 тыс. запросов в неделю, пуховик — 26–31 тыс., женская дублёнка — 14–19 тыс. 10 января, последний день каникул, платные выходы не планируем.','Сравнить шубу, пуховик и дублёнку для одной задачи: город, мороз, длина. Показать плюсы и минусы каждой.','Примерить 2–3 модели и разобрать посадку, длину, вес и тепло.','Показать свою покупку, цену и артикул, дать ссылку на карточку.','Переходы на шубы, пуховики и дублёнки, размеры и заказы по ссылкам авторов.','fashion'],
+ [18,31,'Зимняя распродажа','Распродажа','Запросы про зимнюю распродажу в январе снижаются с 7 до 3,8 тыс. в неделю. Даты и условия скидок СК нужно подтвердить до брифа.','После подтверждения условий рассказать, что выбрать со скидкой, и назвать срок.','Показать, какие вещи стоит брать на распродаже, и как проверить размер и наличие.','Показать вещь со скидкой, цену до и после, дать ссылку.','Заказы по товарам со скидкой, остатки по размерам, повторные визиты в каталог.','fashion']
  ]
 };
 function periods(){return active==='sq'?byPeriod[month]||[]:[]}
@@ -534,17 +532,17 @@ function waves(list){
  const axis=(title,desc,rest,c='')=>'<div class="track '+c+'"><div class="axis"><b>'+title+'</b><small>'+desc+'</small></div>'+rest+'</div>';
  for(let t=0;t<4;t++){
  let lane=list.filter(x=>tier(x)===t&&dateOf(x));if(t===3&&!lane.length)continue;
- let max=Math.max(1,...list.map(x=>x.v)),last=-10;
+ let max=Math.max(1,...list.map(fv)),last=-10;
  bands+=axis(dot(t)+tiers[t],lane.length+' · '+(t===3?'нет данных':short(sum(lane))),days.map((d,i)=>{
- let xs=groups[i].filter(x=>tier(x)===t).sort((a,b)=>b.v-a.v),label=xs.length&&t===0&&i-last>=4;if(label)last=i;
+ let xs=groups[i].filter(x=>tier(x)===t).sort((a,b)=>fv(b)-fv(a)),label=xs.length&&t===0&&i-last>=4;if(label)last=i;
  return cell(d,xs.map((x,j)=>{
- let size=Math.max(12,Math.round(9+26*Math.sqrt(x.v/max))),can=canMove(x);
- const hint=[x.n,dateLabel(dateOf(x)),x.pl,fmt(x.v)+' просмотров',status(x)].filter(Boolean).join(' · ');
+ let size=Math.max(12,Math.round(9+26*Math.sqrt(fv(x)/max))),can=canMove(x);
+ const hint=[x.n,dateLabel(dateOf(x)),x.pl,(Number.isFinite(p.fact?.[x.id])?fmt(fv(x))+' просмотров по факту, в плане '+fmt(x.v):fmt(x.v)+' просмотров'),status(x)].filter(Boolean).join(' · ');
  return '<button class="bubble '+(can?'free':'fixed')+(published(x)?' posted':'')+(moved(x)&&mode==='suggest'?' changed':'')+(x.extra?' extra':'')+(focusMove===x.id?' focusdot':'')+'" data-b="'+x.id+'" aria-label="'+esc(hint)+'" style="--s:'+size+'px;--c:'+colors[t]+'">'+(published(x)?'✓':needsFact(x)?'?':'')+'</button>'+(j===0&&label?'<small class="bname '+(i<2?'start':i>days.length-3?'end':'')+'">'+esc(x.draft?x.n.split(' · ').at(-1):mini(x))+'</small>':'')
  }).join(''),'slot')
  }).join(''),'lane lane'+t)
  }
- return '<div class="pan"><div class="wavegrid" style="--cols:'+days.length+'">'+periodBar()+axis('Просмотры','прогноз в день',bars,'bars')+axis('День месяца','',ticks,'ticks')+bands+brandTrack(days,cell,axis)+'</div></div><div class="tip" hidden></div>'
+ return '<div class="pan"><div class="wavegrid" style="--cols:'+days.length+'">'+periodBar()+axis('Просмотры',list.some(x=>Number.isFinite(p.fact?.[x.id]))?'факт и прогноз в день':'прогноз в день',bars,'bars')+axis('День месяца','',ticks,'ticks')+bands+brandTrack(days,cell,axis)+'</div></div><div class="tip" hidden></div>'
 }
 function attachWaves(){
  const pan=$('.pan');if(!pan)return;
