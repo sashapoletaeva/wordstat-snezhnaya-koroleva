@@ -687,6 +687,7 @@ document.addEventListener('click',async e=>{
  case 'brief':briefs();break;
  case 'sales':salesBox();break;
  case 'salescsv':salesCsv();break;
+ case 'salessave':salesStore();break;
  case 'source':sources();break;
  case 'pair':await connect();break;
  case 'import':sources(true);break;
@@ -702,7 +703,7 @@ $('#modal').addEventListener('close',syncDay);
 document.addEventListener('visibilitychange',syncDay);
 window.addEventListener('focus',syncDay);
 /* Товары и продажи: выгрузка читается только в браузере и никуда не отправляется. */
-let salesReport=null;
+let salesShown=null;
 function xlsxRows(buffer){
  const raw=unzip(buffer)['xl/worksheets/sheet1.xml'];const xml=raw?new TextDecoder().decode(raw):'';
  if(!xml.includes('inlineStr'))return Object.values(book(buffer))[0]||[];
@@ -755,29 +756,43 @@ function salesRows(data){
  })
 }
 const signed=n=>n===null?'—':(n>0?'+':'')+n+'%';
-function salesTable(){
- const data=salesReport,list=salesRows(data),ready=list.filter(r=>r.full),waiting=list.filter(r=>!r.full);
+let salesStatus='';
+function salesSnapshot(data){
+ return {at:today(),from:data.days[0],to:data.days.at(-1),rows:salesRows(data).map(r=>r.full?{n:r.x.n,d:r.x.d,full:true,before:r.before,after:r.after,site:r.site,items:r.items}:{n:r.x.n,d:r.x.d,full:false})}
+}
+const readyCount=s=>s?s.rows.filter(r=>r.full).length:0;
+function salesTable(warnings=[]){
+ const s=salesShown,ready=s.rows.filter(r=>r.full),waiting=s.rows.filter(r=>!r.full),saved=p.sales===s;
  const pair=(r,i)=>'<td>'+fmt(r.before[i])+' → <b>'+fmt(r.after[i])+'</b></td>';
  const head='<tr><th>Блогер</th><th>Выход</th><th>Просмотры товаров</th><th>В корзину</th><th>Куплено</th><th>Покупки по всему сайту</th></tr>';
- $('#salesOut').innerHTML=data.warnings.map(w=>'<p class="att">'+esc(w)+'</p>').join('')+
-  '<p>Данные за '+dateLabel(data.days[0])+'–'+dateLabel(data.days.at(-1))+'. Сравниваем 7 дней до выхода и 7 дней начиная с выхода.</p>'+
-  (ready.length?'<div class="salesScroll"><table class="sales">'+head+ready.map(r=>'<tr><td><details><summary>'+esc(r.x.n)+' · '+r.items.length+' '+plural(r.items.length,'вещь','вещи','вещей')+'</summary>'+r.items.map(i=>'<p>'+esc(i.name)+' <small>'+esc(i.id)+'</small><br>куплено '+fmt(i.before[2])+' → '+fmt(i.after[2])+'</p>').join('')+'</details></td><td>'+dateLabel(r.x.d)+'</td>'+pair(r,0)+pair(r,1)+pair(r,2)+'<td>'+signed(r.site)+'</td></tr>').join('')+'</table></div>'+
+ $('#salesOut').innerHTML=warnings.map(w=>'<p class="att">'+esc(w)+'</p>').join('')+
+  '<p><b>'+(saved?'Расчёт от '+dateLabel(s.at)+', виден всей команде.':'Этот расчёт видите только вы.')+'</b> '+esc(salesStatus)+'</p>'+
+  (!saved&&ready.length?btn('salessave',p.sales?'Заменить таблицу команды':'Сохранить для команды','blue'):'')+
+  '<p>Данные за '+dateLabel(s.from)+'–'+dateLabel(s.to)+'. Сравниваем 7 дней до выхода и 7 дней начиная с выхода.</p>'+
+  (ready.length?'<div class="salesScroll"><table class="sales">'+head+ready.map(r=>'<tr><td><details><summary>'+esc(r.n)+' · '+r.items.length+' '+plural(r.items.length,'вещь','вещи','вещей')+'</summary>'+r.items.map(i=>'<p>'+esc(i.name)+' <small>'+esc(i.id)+'</small><br>куплено '+fmt(i.before[2])+' → '+fmt(i.after[2])+'</p>').join('')+'</details></td><td>'+dateLabel(r.d)+'</td>'+pair(r,0)+pair(r,1)+pair(r,2)+'<td>'+signed(r.site)+'</td></tr>').join('')+'</table></div>'+
    '<p><b>Как читать.</b> Это совпадение по времени, а не доказательство, что купили из-за блогера. Сравнивайте рост покупок вещей блогера с ростом по всему сайту. Покупки штучные: разницу в несколько штук выводом не считаем.</p>'+btn('salescsv','Скачать CSV')
   :'<p>Нет выходов, для которых есть полная неделя до и после.</p>')+
-  (waiting.length?'<p>Пока рано считать: '+waiting.map(r=>esc(r.x.n)+' ('+dateLabel(r.x.d)+')').join(', ')+'.</p>':'')
+  (waiting.length?'<p>Пока рано считать: '+waiting.map(r=>esc(r.n)+' ('+dateLabel(r.d)+')').join(', ')+'.</p>':'')
+}
+async function salesStore(warnings=[]){
+ if(busy)return;busy=true;
+ try{const next={...p,sales:salesShown},r=await api('save',{id:active,project:next});next.version=r.version;projects[active]=next;p=next;salesStatus=''}
+ catch(e){salesStatus='Сохранить не получилось: '+e.message}
+ finally{busy=false}
+ salesTable(warnings)
 }
 function salesCsv(){
- const rows=salesRows(salesReport).filter(r=>r.full).flatMap(r=>r.items.map(i=>[r.x.n,r.x.d,i.id,i.name,i.before[0],i.after[0],i.before[1],i.after[1],i.before[2],i.after[2],r.site??'']));
+ const rows=salesShown.rows.filter(r=>r.full).flatMap(r=>r.items.map(i=>[r.n,r.d,i.id,i.name,i.before[0],i.after[0],i.before[1],i.after[1],i.before[2],i.after[2],r.site??'']));
  download('﻿'+Papa.unparse([['Блогер','Дата выхода','ID товара','Товар','Просмотры до','Просмотры после','Корзина до','Корзина после','Куплено до','Куплено после','Покупки по сайту, %'],...rows],{delimiter:';',escapeFormulae:true}),'volna-tovary.csv','text/csv;charset=utf-8')
 }
 function salesBox(){
  const linked=p.rows.filter(x=>x.items?.length),out=p.rows.filter(published),missing=out.filter(x=>!x.items?.length&&x.month>='2026-11');
  openBox('Товары и продажи','<p>Что происходило с вещами, которые показали блогеры: сколько их смотрели, клали в корзину и покупали на сайте.</p>'+
- '<details'+(salesReport?'':' open')+'><summary>Как выгрузить файл из Яндекс Метрики</summary><ol><li>Откройте метрики бренда: «Отчёты» → «Электронная коммерция» → «Популярные товары».</li><li>Выберите одну неделю. Начните за неделю до первого выхода блогера.</li><li>В группировках оставьте по порядку: дата визита, ID товара, название товара. Группировать по дням.</li><li>В метриках: просмотры товаров, товаров добавлено в корзину, товаров куплено.</li><li>«Экспорт» → XLSX. Повторите для каждой следующей недели.</li></ol><p>Выгружайте по неделе: за месяц отчёт не помещается в 100 000 строк и обрезается. Можно выбрать сразу несколько файлов.</p></details>'+
+ '<details'+(p.sales?'':' open')+'><summary>Как выгрузить файл из Яндекс Метрики</summary><ol><li>Откройте метрики бренда: «Отчёты» → «Электронная коммерция» → «Популярные товары».</li><li>Выберите одну неделю. Начните за неделю до первого выхода блогера.</li><li>В группировках оставьте по порядку: дата визита, ID товара, название товара. Группировать по дням.</li><li>В метриках: просмотры товаров, товаров добавлено в корзину, товаров куплено.</li><li>«Экспорт» → XLSX. Повторите для каждой следующей недели.</li></ol><p>Выгружайте по неделе: за месяц отчёт не помещается в 100 000 строк и обрезается. Можно выбрать сразу несколько файлов.</p></details>'+
  '<details><summary>Откуда берутся вещи и даты</summary><p>Из «Статуса реализации»: ссылки на товары из столбца «Список вещей» и даты выхода. Сейчас ссылки есть у '+linked.length+' из '+p.rows.filter(x=>!x.draft&&x.month>='2026-11').length+' размещений.</p>'+(missing.length?'<p>Вышли, но ссылок на вещи нет: '+missing.map(x=>esc(x.n)).join(', ')+'. Добавьте ссылки в таблицу, и они подтянутся.</p>':'')+'</details>'+
- '<label>Файлы из Метрики · XLSX или CSV<input type="file" id="salesFiles" multiple accept=".xlsx,.csv"></label><p><small>Файлы читаются в вашем браузере, никуда не отправляются и не сохраняются.</small></p><div id="salesOut"></div>');
- $('#salesFiles').onchange=async e=>{const files=[...e.target.files];if(!files.length)return;$('#salesOut').textContent='Читаю файлы…';await new Promise(r=>setTimeout(r,30));try{salesReport=await readSales(files);salesTable()}catch(err){salesReport=null;$('#salesOut').textContent=err.message}};
- if(salesReport)salesTable()
+ '<label>Файлы из Метрики · XLSX или CSV<input type="file" id="salesFiles" multiple accept=".xlsx,.csv"></label><p><small>Сами файлы читаются только в вашем браузере и никуда не отправляются. Для команды на сервере календаря сохраняется готовая таблица, за паролем.</small></p><div id="salesOut"></div>');
+ $('#salesFiles').onchange=async e=>{const files=[...e.target.files];if(!files.length)return;$('#salesOut').textContent='Читаю файлы…';await new Promise(r=>setTimeout(r,30));try{const data=await readSales(files);salesShown=salesSnapshot(data);salesStatus='';if(!data.warnings.length&&readyCount(salesShown)&&readyCount(salesShown)>=readyCount(p.sales))await salesStore();else{salesStatus=data.warnings.length?'Не все строки выгружены, поэтому таблица команды не заменена.':readyCount(p.sales)?'В сохранённой таблице выходов больше, поэтому она не заменена.':'';salesTable(data.warnings)}}catch(err){salesShown=null;$('#salesOut').textContent=err.message}};
+ salesShown=p.sales||null;salesStatus='';if(salesShown)salesTable()
 }
 setInterval(async()=>{syncDay();if(!document.hidden&&!$('#root').hidden)refreshMarket();if(!p||busy||$('#root').hidden||$('#modal').open||document.hidden)return;let id=active;try{const s=await api('load');if(active!==id||busy||$('#modal').open)return;if(s[id]?.version>p.version||Object.keys(s).length!==Object.keys(projects).length){projects=s;p=s[id];if(!months().includes(month))month=months().at(-1);render();notice('Календарь обновлён')}await checkPending()}catch(e){notice(e.message)}},60000);
 start();
