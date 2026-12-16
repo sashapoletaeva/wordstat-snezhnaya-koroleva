@@ -32,9 +32,9 @@ function parseDate(value,yr){
 const monthWords=['январ','феврал','март','апрел','мая','июн','июл','август','сентябр','октябр','ноябр','декабр'];
 function mFrom(s,base){s=textOf(s).toLowerCase().replace('май','мая');let mi=monthWords.findIndex(w=>s.includes(w));return mi<0?base:(s.match(/20\d{2}/)?.[0]||base.slice(0,4))+'-'+pad(mi+1)}
 function headers(ar){let names=ar.map(norm),find=re=>names.findIndex(n=>re.test(n||''));
-return {name:find(/^(блогер|имяблогера|автор|инфлюенсер|ник|канал|blogger|name|блогерканал|названиеканала)$/),pl:find(/^(площадка|платформа|соцсеть|platform)/),v:find(/^(прогнозпросмотр|просмотр|охватпрогноз|планпросмотр|прогнозохват|охват$|views|reach|прогноз$)/),plan:find(/^(датавыходаплан|дата$|плановаядата|датаформат|датапубликации|датаразмещения|датавыхода$|датаплан|date$|план$|пландата|датаинтеграции)/),fact:find(/^(датавыходафакт|датапубликациифакт|датaфакт|датафакт|фактическаядата|факт$)/),status:find(/^статуспубликации/)>=0?find(/^статуспубликации/):find(/^(статус|status)$/),script:find(/^(текстсценария|сценарий|текст|бриф|тезисы|посыл|ключеваямысль)$/)}}
+return {items:find(/^списоквещей/),name:find(/^(блогер|имяблогера|автор|инфлюенсер|ник|канал|blogger|name|блогерканал|названиеканала)$/),pl:find(/^(площадка|платформа|соцсеть|platform)/),v:find(/^(прогнозпросмотр|просмотр|охватпрогноз|планпросмотр|прогнозохват|охват$|views|reach|прогноз$)/),plan:find(/^(датавыходаплан|дата$|плановаядата|датаформат|датапубликации|датаразмещения|датавыхода$|датаплан|date$|план$|пландата|датаинтеграции)/),fact:find(/^(датавыходафакт|датапубликациифакт|датaфакт|датафакт|фактическаядата|факт$)/),status:find(/^статуспубликации/)>=0?find(/^статуспубликации/):find(/^(статус|status)$/),script:find(/^(текстсценария|сценарий|текст|бриф|тезисы|посыл|ключеваямысль)$/)}}
 function combine(tabs,base){
- let plans=new Map(),placement=[],seen=new Set(),counts={},hasStatus=Object.keys(tabs).some(k=>/статус реализации/i.test(k));
+ let block=new Set(),plans=new Map(),placement=[],seen=new Set(),counts={},hasStatus=Object.keys(tabs).some(k=>/статус реализации/i.test(k));
  for(let [tab,rr] of Object.entries(tabs)){
  if(!Array.isArray(rr))continue;
  let i=rr.slice(0,30).findIndex(r=>headers(r).name>=0);if(i<0)continue;
@@ -48,7 +48,8 @@ function combine(tabs,base){
  if(/^(перенос на|запас|итого|только 20|добор на|несогласованн)/i.test(n)){last='';if(mp&&!isStatus){skip=!/^добор на/i.test(n);continue}if(isStatus)break;continue}
  if(skip)continue;
  if(!pl&&!v&&!raw&&!fr&&n){m=mFrom(n,m);last='';continue}
- if(n){last=n;parentDate=raw}
+ if(n){last=n;parentDate=raw;block=new Set()}
+ if(isStatus&&last&&h.items>=0)for(const [,code] of textOf(row[h.items]).matchAll(/\/product\/[^\s\/?#]*-(\d{8,10})/g))block.add(code);
  if(!last||/^блогер$/i.test(last)||(!n&&!pl&&(!v||isStatus)))continue;
  if(!n&&!pl&&v&&!row.some((cell,k)=>k!==h.v&&/https:\/\//.test(cell||'')))continue;
  const key=m+norm(last);
@@ -67,6 +68,7 @@ function combine(tabs,base){
  rec={id:'r'+ident.slice(0,54)+'-'+idx,group,key:when+norm(last),n:last,pl:'',v:0,month:when,d,done,check,note:[!plan&&!fact?txt:'',check?'Сверьте дату факта и статус публикации.':'',fact&&plan!==fact&&plan?'План — '+dateLabel(plan):''].filter(Boolean).join(' · ').slice(0,180),sc:textOf(row[h.script]).slice(0,600)};
  placement.push(rec)
  }
+ if(isStatus)(rec.wares??=new Set()).add(block);
  rec.pl=[...new Set([...rec.pl.split('+'),pl].filter(Boolean))].join('+');rec.v+=Math.max(0,v);
  }
  }
@@ -75,7 +77,7 @@ function combine(tabs,base){
  for(const {pl,v} of items){let hit=rr.find(x=>x.pl.split('+').includes(pl));if(hit||rr.length===1)(hit||rr[0]).v+=v}
  }
  if(!placement.length)throw Error('Нет строк для календаря. Добавьте столбцы «Блогер» и «Дата выхода ПЛАН» или «Дата».');
- return placement.map(({group,key,...x})=>x)
+ return placement.map(({group,key,wares,...x})=>{const items=[...new Set([...(wares||[])].flatMap(set=>[...set]))].slice(0,60);return items.length?{...x,items}:x})
 }
 async function briefText(file){
  if(file.size>20000000)throw Error('Файл больше 20 МБ.');

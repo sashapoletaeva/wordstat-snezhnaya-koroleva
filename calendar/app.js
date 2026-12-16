@@ -109,7 +109,7 @@ function render(){
  renderedOn=today();reflectAddress();
  let l=rows(),waiting=l.filter(waitingForDate),needs=factList(),alerts=warn(l),done=l.filter(published),planned=l.filter(x=>dateOf(x)&&!needsFact(x)&&!published(x)),draft=l.every(x=>x.draft);
  $('#root').innerHTML='<nav><div class="wrap"><span class="brand"><img src="shushuki/volna.svg" alt="Volna Influence" width="126" height="45"></span><div class="actions">'+btn('help','Как пользоваться','bare')+btn('source','Источники')+btn('import','＋ План','blue')+btn('logout','Выйти','bare')+'</div></div></nav>'+
- '<div class="wrap page"><div class="line"><select class="name" aria-label="Проект" id="project">'+opts(Object.entries(projects).map(([id,o])=>[id,o.name]),active)+'</select><div class="actions">'+btn('brief','Бриф и сценарии')+btn('csv','Скачать CSV ↓')+'</div></div>'+
+ '<div class="wrap page"><div class="line"><select class="name" aria-label="Проект" id="project">'+opts(Object.entries(projects).map(([id,o])=>[id,o.name]),active)+'</select><div class="actions">'+btn('brief','Бриф и сценарии')+(active==='sq'?btn('sales','Товары и продажи'):'')+btn('csv','Скачать CSV ↓')+'</div></div>'+
  '<details class="idea"><summary>Планируем размещения волнами: с паузами реклама продаёт лучше, чем в один день. <strong>О подходе</strong></summary>'+method+'</details>'+
  '<div class="board"><div class="line tools">'+tabs()+'<div class="actions"><select class="modepick" id="view" aria-label="Вид">'+opts([['wave','Кружки'],['grid','Календарь'],['list','Список']],view)+'</select>'+(l.some(canMove)&&draft?btn('auto','Собрать волну','blue'):'')+'</div></div>'+
  '<div class="metrics">'+(draft?'<b>Черновик · '+l.length+' '+plural(l.length,'слот','слота','слотов')+'</b>':'<b>Вышло '+done.length+' из '+l.filter(x=>!x.extra).length+'</b>')+'<span>Впереди <b>'+planned.filter(x=>!x.extra).length+'</b>'+(planned.some(x=>x.extra)?' + '+planned.filter(x=>x.extra).length+' '+plural(planned.filter(x=>x.extra).length,'кандидат','кандидата','кандидатов'):'')+' · прогноз просмотров <b>'+short(sum(planned))+'</b>'+(done.some(x=>Number.isFinite(p.fact?.[x.id]))?' · факт <b>'+short(sum(done))+'</b>':'')+'</span>'+btn('waiting','Без даты · '+waiting.length)+(needs.length?btn('facts','Сверить факт · '+needs.length,'att'):'')+(alerts.length?btn('review','В один день · '+alerts.length,'att'):'')+(mode==='suggest'&&l.some(moved)?btn('reset','Сбросить переносы'):'')+'</div>'+
@@ -597,7 +597,7 @@ function showError(e){const target=$('#modal[open] section');if(!target)return n
 function getId(s){const id=s?.match(/^https:\/\/docs\.google\.com\/spreadsheets\/d\/([\w-]{25,100})(?:\/|$)/)?.[1];if(!id)throw Error('Нужна ссылка на Google Таблицы');return id}
 function download(data,name,type){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
 function toCSV(){let csv=Papa.unparse([['Блогер','Площадка','Дата выхода ПЛАН','Дата выхода ФАКТ','Статус публикации','Прогноз просмотров','Размер','Исходная дата','Примечание'],...rows().map(x=>[x.n,x.pl,dateOf(x),published(x)?x.d:'',published(x)?'Опубликовано':status(x),x.v||'',tiers[tier(x)],x.d,x.note])],{delimiter:';',escapeFormulae:true});download('\ufeff'+csv,p.name+' '+month+' '+mode+'.csv','text/csv')}
-function help(){openBox('Как пользоваться','<p>Volna Influence показывает, кто из блогеров и когда выходит. Данные берутся из медиаплана и таблицы блогеров со статусами. Сервис подсвечивает дни, где крупные выходы накладываются друг на друга или на малые, чтобы развести их по датам.</p><p>Нажмите на название волны, чтобы сравнить спрос по неделям за три зимы. В «Почему именно сейчас?» можно выбрать запрос и сезон, загрузить показатели бренда и проверить предлагаемые переносы до сохранения.</p><p>В предложении ✓ означает подтверждённый выход. Прогноз охватывает только оставшиеся публикации, включая кандидатов. Прошедшие даты без факта собраны в разделе «Сверить факт». Внесите факт или новый план в таблицу блогеров, и календарь учтёт его при обновлении.</p><ol><li>Через «＋ План» создайте проект. Вставьте ссылку Google Sheets или выберите Excel. Для существующего проекта открывайте «Источники».</li><li>Выберите «Декабрь · сейчас» или предложение. Нажмите на название волны, чтобы увидеть ситуацию покупателя и бриф. Под ним — прогноз просмотров по дням. Ниже каждый кружок обозначает выход. Нажмите на него для деталей. Январские слоты и дополнительные кандидаты требуют согласования.</li><li>В «Бриф и сценарии» загрузите файлы и отредактируйте выделенные тезисы.</li><li>Нажмите «Собрать волну» или перетащите кружок на нужный день. На телефоне меняйте дату в карточке. Изменения в «Предложении» общие для команды.</li><li>Сравните с таблицей блогеров и скачайте нужную версию в CSV. Исходная таблица остаётся без изменений.</li></ol><details><summary>Откуда берутся данные</summary><ul class="src"><li><b>Блогеры, площадки, прогноз просмотров.</b> Листы «МП ноябрь» и «МП декабрь» таблицы блогеров. По прогнозу просмотров одной публикации блогер попадает в крупные, средние или малые, от прогноза зависит размер кружка.</li><li><b>«Вышло», даты и «Сверить факт».</b> Лист «Статус реализации» той же таблицы: плановая и фактическая дата, статус публикации.</li><li><b>«Декабрь · сейчас».</b> Список и даты как в таблице блогеров. Сервис ничего в неё не записывает.</li><li><b>«Декабрь · предложение».</b> Те же данные плюс то, что команда меняет в сервисе: новые даты и кандидаты. Кандидаты — блогеры из раздела «Добор на декабрь» листа «МП декабрь». Их даты предложены сервисом и не согласованы.</li><li><b>«Январь · предложение».</b> В таблице блогеров января ещё нет. Слоты и их размеры — черновик команды, авторов и дат в нём нет.</li><li><b>Ноябрь.</b> Список блогеров из таблицы. Просмотры по факту взяты с листа «Отчет» и сложены по всем площадкам одного блогера. Их загрузили один раз, они сами не обновляются. Пока факта нет, показан прогноз.</li><li><b>Как часто обновляется таблица.</b> Раз в час, пока доступен компьютер с автоматизацией. Если данные устарели, дата последнего обновления указана в «Источниках».</li><li><b>Волны, брифы и подсказки.</b> Названия волн и задачи для блогеров написала команда, это гипотезы. Исследования по частоте и интервалам собраны в «О подходе».</li><li><b>Спрос по неделям.</b> Яндекс Вордстат, Россия. Недельные запросы за три зимы сохранены в сервисе и дополняются свежими неделями из файла отчёта по Вордстату.</li><li><b>Строка «Запросы бренда».</b> Вордстат, точные фразы «Снежная королева интернет магазин», «купить», «пуховик», «шуба», «дубленки», сумма по дням. Файл обновляется каждые 6 часов, но Вордстат отдаёт дни с отставанием в 1–2 дня.</li><li><b>Стоимость.</b> В сервисе её нет, бюджеты и лимиты ведутся в таблице блогеров.</li></ul></details><details><summary>Как устроена волна</summary>'+method+'</details>')}
+function help(){openBox('Как пользоваться','<p>Volna Influence показывает, кто из блогеров и когда выходит. Данные берутся из медиаплана и таблицы блогеров со статусами. Сервис подсвечивает дни, где крупные выходы накладываются друг на друга или на малые, чтобы развести их по датам.</p><p>Нажмите на название волны, чтобы сравнить спрос по неделям за три зимы. В «Почему именно сейчас?» можно выбрать запрос и сезон, загрузить показатели бренда и проверить предлагаемые переносы до сохранения.</p><p>В предложении ✓ означает подтверждённый выход. Прогноз охватывает только оставшиеся публикации, включая кандидатов. Прошедшие даты без факта собраны в разделе «Сверить факт». Внесите факт или новый план в таблицу блогеров, и календарь учтёт его при обновлении.</p><ol><li>Через «＋ План» создайте проект. Вставьте ссылку Google Sheets или выберите Excel. Для существующего проекта открывайте «Источники».</li><li>Выберите «Декабрь · сейчас» или предложение. Нажмите на название волны, чтобы увидеть ситуацию покупателя и бриф. Под ним — прогноз просмотров по дням. Ниже каждый кружок обозначает выход. Нажмите на него для деталей. Январские слоты и дополнительные кандидаты требуют согласования.</li><li>В «Бриф и сценарии» загрузите файлы и отредактируйте выделенные тезисы.</li><li>Нажмите «Собрать волну» или перетащите кружок на нужный день. На телефоне меняйте дату в карточке. Изменения в «Предложении» общие для команды.</li><li>Сравните с таблицей блогеров и скачайте нужную версию в CSV. Исходная таблица остаётся без изменений.</li></ol><details><summary>Откуда берутся данные</summary><ul class="src"><li><b>Блогеры, площадки, прогноз просмотров.</b> Листы «МП ноябрь» и «МП декабрь» таблицы блогеров. По прогнозу просмотров одной публикации блогер попадает в крупные, средние или малые, от прогноза зависит размер кружка.</li><li><b>«Вышло», даты и «Сверить факт».</b> Лист «Статус реализации» той же таблицы: плановая и фактическая дата, статус публикации.</li><li><b>«Декабрь · сейчас».</b> Список и даты как в таблице блогеров. Сервис ничего в неё не записывает.</li><li><b>«Декабрь · предложение».</b> Те же данные плюс то, что команда меняет в сервисе: новые даты и кандидаты. Кандидаты — блогеры из раздела «Добор на декабрь» листа «МП декабрь». Их даты предложены сервисом и не согласованы.</li><li><b>«Январь · предложение».</b> В таблице блогеров января ещё нет. Слоты и их размеры — черновик команды, авторов и дат в нём нет.</li><li><b>Ноябрь.</b> Список блогеров из таблицы. Просмотры по факту взяты с листа «Отчет» и сложены по всем площадкам одного блогера. Их загрузили один раз, они сами не обновляются. Пока факта нет, показан прогноз.</li><li><b>Как часто обновляется таблица.</b> Раз в час, пока доступен компьютер с автоматизацией. Если данные устарели, дата последнего обновления указана в «Источниках».</li><li><b>Волны, брифы и подсказки.</b> Названия волн и задачи для блогеров написала команда, это гипотезы. Исследования по частоте и интервалам собраны в «О подходе».</li><li><b>Спрос по неделям.</b> Яндекс Вордстат, Россия. Недельные запросы за три зимы сохранены в сервисе и дополняются свежими неделями из файла отчёта по Вордстату.</li><li><b>Строка «Запросы бренда».</b> Вордстат, точные фразы «Снежная королева интернет магазин», «купить», «пуховик», «шуба», «дубленки», сумма по дням. Файл обновляется каждые 6 часов, но Вордстат отдаёт дни с отставанием в 1–2 дня.</li><li><b>«Товары и продажи».</b> Вещи — из ссылок в столбце «Список вещей» листа «Статус реализации». Просмотры, корзины и покупки — из выгрузки Яндекс Метрики, которую вы загружаете сами.</li><li><b>Стоимость.</b> В сервисе её нет, бюджеты и лимиты ведутся в таблице блогеров.</li></ul></details><details><summary>Как устроена волна</summary>'+method+'</details>')}
 function briefs(){
  let attached={},files=[...(p.files||[])];
  openBox('Бриф и сценарии','<p>Загрузите один или несколько файлов. Сервис выберет фразы о продукте, его преимуществах и целевом действии. Проверьте формулировки перед сохранением.</p><label>PDF с текстом, DOCX, TXT, XLSX, CSV<input type="file" id="docs" multiple accept=".txt,.md,.docx,.xlsx,.csv,.pdf"></label><small id="docsinfo">'+esc(files.join(', '))+'</small><label>Главные тезисы · по одному на строку<textarea rows="7" id="points">'+esc((p.points||[]).join('\n'))+'</textarea></label><p>Тезисы из строк с именами появятся в карточках блогеров. Команда увидит только сохранённые выдержки и названия файлов.</p>'+btn('savebrief','Сохранить тезисы','blue'));
@@ -685,6 +685,8 @@ document.addEventListener('click',async e=>{
  case 'review':{const alerts=warn(rows());
  openBox('Проверить расписание',(alerts.length?'<p>Проверьте, можно ли разнести выходы на разные дни.</p>':'')+alerts.map(([d,t,xs])=>'<h3>'+dateLabel(day(d))+' · '+t+'</h3>'+listing(xs)).join(''));break}
  case 'brief':briefs();break;
+ case 'sales':salesBox();break;
+ case 'salescsv':salesCsv();break;
  case 'source':sources();break;
  case 'pair':await connect();break;
  case 'import':sources(true);break;
@@ -699,6 +701,84 @@ function syncDay(){
 $('#modal').addEventListener('close',syncDay);
 document.addEventListener('visibilitychange',syncDay);
 window.addEventListener('focus',syncDay);
+/* Товары и продажи: выгрузка читается только в браузере и никуда не отправляется. */
+let salesReport=null;
+function xlsxRows(buffer){
+ const raw=unzip(buffer)['xl/worksheets/sheet1.xml'];const xml=raw?new TextDecoder().decode(raw):'';
+ if(!xml.includes('inlineStr'))return Object.values(book(buffer))[0]||[];
+ const out=[];
+ for(const part of xml.split('<row ').slice(1)){
+  const row=[];
+  for(const [,col,body] of part.matchAll(/<c r="([A-Z])\d+"[^>]*?(?:\/>|>([\s\S]*?)<\/c>)/g)){
+   const v=(body||'').match(/<(?:t|v)(?: [^>]*)?>([\s\S]*?)<\/(?:t|v)>/);
+   row[col.charCodeAt(0)-65]=v?v[1].replace(/&quot;/g,'"').replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&amp;/g,'&'):'';
+  }
+  out.push(row)
+ }
+ return out
+}
+async function readSales(files){
+ const goods=new Map(),site=new Map(),names=new Map(),warnings=[];
+ for(const file of files){
+  if(file.size>20000000)throw Error(file.name+': файл больше 20 МБ. Выгрузите период покороче.');
+  const rows=/\.csv$/i.test(file.name)?Papa.parse(await file.text(),{skipEmptyLines:true}).data:xlsxRows(await file.arrayBuffer());
+  const at=rows.findIndex(r=>r.some(c=>/^(id товара|артикул)/i.test(textOf(c))));
+  if(at<0)throw Error(file.name+': нет колонки «ID товара» или «Артикул».');
+  const head=rows[at].map(c=>textOf(c).toLowerCase()),col=re=>head.findIndex(n=>re.test(n));
+  const c={day:col(/^дата/),id:col(/^(id товара|артикул)/),name:col(/^название/),views:col(/^просмотры товар/),cart:col(/корзин/),buy:col(/куплено|купленн|количество/)};
+  if(c.day<0||c.buy<0)throw Error(file.name+': нужны колонки «Дата» и «Товаров куплено».');
+  let total=null,sum=0;
+  for(const r of rows.slice(at+1)){
+   if(/^итого/i.test(textOf(r[0]))){total=number(r[c.buy]);continue}
+   const id=textOf(r[c.id]),day=parseDate(textOf(r[c.day]).slice(0,10),today().slice(0,4));if(!id||!day)continue;
+   const a=[c.views,c.cart,c.buy].map(i=>i<0?0:number(r[i]));sum+=a[2];
+   const k=id+'|'+day,old=goods.get(k);
+   // Один и тот же день из двух файлов не складываем.
+   if(old&&old.file!==file.name)continue;
+   goods.set(k,{file:file.name,v:old?old.v.map((n,i)=>n+a[i]):a});
+   names.set(id,textOf(r[c.name]))
+  }
+  if(total!==null&&sum<total*.995)warnings.push(file.name+': выгружены не все строки, покупок '+fmt(sum)+' из '+fmt(total)+'. Выгрузите этот период по частям.');
+ }
+ for(const [k,x] of goods){const day=k.split('|')[1],s=site.get(day)||[0,0,0];site.set(day,s.map((n,i)=>n+x.v[i]))}
+ if(!site.size)throw Error('Не нашлось строк с товарами и датами.');
+ return {goods,site,names,warnings,days:[...site.keys()].sort()}
+}
+function salesRows(data){
+ return p.rows.filter(x=>published(x)&&x.items?.length).sort((a,b)=>a.d.localeCompare(b.d)).map(x=>{
+  const span=(from,to)=>Array.from({length:to-from+1},(_,i)=>dayPlus(x.d,from+i)),before=span(-7,-1),after=span(0,6);
+  const full=[...before,...after].every(d=>data.site.has(d));
+  const add=(ids,days)=>days.reduce((s,d)=>{for(const id of ids){const g=data.goods.get(id+'|'+d);if(g)s=s.map((n,i)=>n+g.v[i])}return s},[0,0,0]);
+  const whole=days=>days.reduce((s,d)=>s+(data.site.get(d)?.[2]||0),0),sb=whole(before),sa=whole(after);
+  return {x,full,before:add(x.items,before),after:add(x.items,after),site:sb?Math.round(100*(sa/sb-1)):null,
+   items:x.items.map(id=>({id,name:data.names.get(id)||'нет в выгрузке',before:add([id],before),after:add([id],after)}))}
+ })
+}
+const signed=n=>n===null?'—':(n>0?'+':'')+n+'%';
+function salesTable(){
+ const data=salesReport,list=salesRows(data),ready=list.filter(r=>r.full),waiting=list.filter(r=>!r.full);
+ const pair=(r,i)=>'<td>'+fmt(r.before[i])+' → <b>'+fmt(r.after[i])+'</b></td>';
+ const head='<tr><th>Блогер</th><th>Выход</th><th>Просмотры товаров</th><th>В корзину</th><th>Куплено</th><th>Покупки по всему сайту</th></tr>';
+ $('#salesOut').innerHTML=data.warnings.map(w=>'<p class="att">'+esc(w)+'</p>').join('')+
+  '<p>Данные за '+dateLabel(data.days[0])+'–'+dateLabel(data.days.at(-1))+'. Сравниваем 7 дней до выхода и 7 дней начиная с выхода.</p>'+
+  (ready.length?'<div class="salesScroll"><table class="sales">'+head+ready.map(r=>'<tr><td><details><summary>'+esc(r.x.n)+' · '+r.items.length+' '+plural(r.items.length,'вещь','вещи','вещей')+'</summary>'+r.items.map(i=>'<p>'+esc(i.name)+' <small>'+esc(i.id)+'</small><br>куплено '+fmt(i.before[2])+' → '+fmt(i.after[2])+'</p>').join('')+'</details></td><td>'+dateLabel(r.x.d)+'</td>'+pair(r,0)+pair(r,1)+pair(r,2)+'<td>'+signed(r.site)+'</td></tr>').join('')+'</table></div>'+
+   '<p><b>Как читать.</b> Это совпадение по времени, а не доказательство, что купили из-за блогера. Сравнивайте рост покупок вещей блогера с ростом по всему сайту. Покупки штучные: разницу в несколько штук выводом не считаем.</p>'+btn('salescsv','Скачать CSV')
+  :'<p>Нет выходов, для которых есть полная неделя до и после.</p>')+
+  (waiting.length?'<p>Пока рано считать: '+waiting.map(r=>esc(r.x.n)+' ('+dateLabel(r.x.d)+')').join(', ')+'.</p>':'')
+}
+function salesCsv(){
+ const rows=salesRows(salesReport).filter(r=>r.full).flatMap(r=>r.items.map(i=>[r.x.n,r.x.d,i.id,i.name,i.before[0],i.after[0],i.before[1],i.after[1],i.before[2],i.after[2],r.site??'']));
+ download('﻿'+Papa.unparse([['Блогер','Дата выхода','ID товара','Товар','Просмотры до','Просмотры после','Корзина до','Корзина после','Куплено до','Куплено после','Покупки по сайту, %'],...rows],{delimiter:';',escapeFormulae:true}),'volna-tovary.csv','text/csv;charset=utf-8')
+}
+function salesBox(){
+ const linked=p.rows.filter(x=>x.items?.length),out=p.rows.filter(published),missing=out.filter(x=>!x.items?.length&&x.month>='2026-11');
+ openBox('Товары и продажи','<p>Что происходило с вещами, которые показали блогеры: сколько их смотрели, клали в корзину и покупали на сайте.</p>'+
+ '<details'+(salesReport?'':' open')+'><summary>Как выгрузить файл из Яндекс Метрики</summary><ol><li>Откройте счётчик snowqueen.ru: «Отчёты» → «Электронная коммерция» → «Популярные товары».</li><li>Выберите одну неделю. Начните за неделю до первого выхода блогера.</li><li>В группировках оставьте по порядку: дата визита, ID товара, название товара. Группировать по дням.</li><li>В метриках: просмотры товаров, товаров добавлено в корзину, товаров куплено.</li><li>«Экспорт» → XLSX. Повторите для каждой следующей недели.</li></ol><p>Выгружайте по неделе: за месяц отчёт не помещается в 100 000 строк и обрезается. Можно выбрать сразу несколько файлов.</p></details>'+
+ '<details><summary>Откуда берутся вещи и даты</summary><p>Из «Статуса реализации»: ссылки на товары из столбца «Список вещей» и даты выхода. Сейчас ссылки есть у '+linked.length+' из '+p.rows.filter(x=>!x.draft&&x.month>='2026-11').length+' размещений.</p>'+(missing.length?'<p>Вышли, но ссылок на вещи нет: '+missing.map(x=>esc(x.n)).join(', ')+'. Добавьте ссылки в таблицу, и они подтянутся.</p>':'')+'</details>'+
+ '<label>Файлы из Метрики · XLSX или CSV<input type="file" id="salesFiles" multiple accept=".xlsx,.csv"></label><p><small>Файлы читаются в вашем браузере, никуда не отправляются и не сохраняются.</small></p><div id="salesOut"></div>');
+ $('#salesFiles').onchange=async e=>{const files=[...e.target.files];if(!files.length)return;$('#salesOut').textContent='Читаю файлы…';await new Promise(r=>setTimeout(r,30));try{salesReport=await readSales(files);salesTable()}catch(err){salesReport=null;$('#salesOut').textContent=err.message}};
+ if(salesReport)salesTable()
+}
 setInterval(async()=>{syncDay();if(!document.hidden&&!$('#root').hidden)refreshMarket();if(!p||busy||$('#root').hidden||$('#modal').open||document.hidden)return;let id=active;try{const s=await api('load');if(active!==id||busy||$('#modal').open)return;if(s[id]?.version>p.version||Object.keys(s).length!==Object.keys(projects).length){projects=s;p=s[id];if(!months().includes(month))month=months().at(-1);render();notice('Календарь обновлён')}await checkPending()}catch(e){notice(e.message)}},60000);
 start();
 
