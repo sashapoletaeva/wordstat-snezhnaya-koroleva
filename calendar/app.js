@@ -687,6 +687,7 @@ document.addEventListener('click',async e=>{
  case 'brief':briefs();break;
  case 'sales':salesBox();break;
  case 'salescsv':salesCsv();break;
+ case 'salesrow':{const g=$('#salesOut').querySelectorAll('tbody.g')[Number(id)];const on=g.classList.toggle('open');g.querySelector('.salesName').setAttribute('aria-expanded',on);break}
  case 'salessave':salesStore();break;
  case 'source':sources();break;
  case 'pair':await connect();break;
@@ -769,7 +770,7 @@ function salesTable(warnings=[]){
   '<p><b>'+(saved?'Расчёт от '+dateLabel(s.at)+', виден всей команде.':'Этот расчёт видите только вы.')+'</b> '+esc(salesStatus)+'</p>'+
   (!saved&&ready.length?btn('salessave',p.sales?'Заменить таблицу команды':'Сохранить для команды','blue'):'')+
   '<p>Данные за '+dateLabel(s.from)+'–'+dateLabel(s.to)+'. Сравниваем 7 дней до выхода и 7 дней начиная с выхода.</p>'+
-  (ready.length?'<div class="salesScroll"><table class="sales">'+head+ready.map(r=>'<tr><td><details><summary>'+esc(r.n)+' · '+r.items.length+' '+plural(r.items.length,'вещь','вещи','вещей')+'</summary>'+r.items.map(i=>'<p>'+esc(i.name)+' <small>'+esc(i.id)+'</small><br>куплено '+fmt(i.before[2])+' → '+fmt(i.after[2])+'</p>').join('')+'</details></td><td>'+dateLabel(r.d)+'</td>'+pair(r,0)+pair(r,1)+pair(r,2)+'<td>'+signed(r.site)+'</td></tr>').join('')+'</table></div>'+
+  (ready.length?'<div class="salesScroll"><table class="sales">'+head+ready.map((r,k)=>'<tbody class="g"><tr><td><button type="button" class="salesName" data-a="salesrow:'+k+'" aria-expanded="false">'+esc(r.n)+' · '+r.items.length+' '+plural(r.items.length,'вещь','вещи','вещей')+'</button></td><td>'+dateLabel(r.d)+'</td>'+pair(r,0)+pair(r,1)+pair(r,2)+'<td>'+signed(r.site)+'</td></tr>'+r.items.map(i=>'<tr class="item"><td>'+esc(i.name)+' <small>'+esc(i.id)+'</small></td><td></td>'+pair(i,0)+pair(i,1)+pair(i,2)+'<td></td></tr>').join('')+'</tbody>').join('')+'</table></div>'+
    '<p><b>Как читать.</b> Это совпадение по времени, а не доказательство, что купили из-за блогера. Сравнивайте рост покупок вещей блогера с ростом по всему сайту. Покупки штучные: разницу в несколько штук выводом не считаем.</p>'+btn('salescsv','Скачать CSV')
   :'<p>Нет выходов, для которых есть полная неделя до и после.</p>')+
   (waiting.length?'<p>Пока рано считать: '+waiting.map(r=>esc(r.n)+' ('+dateLabel(r.d)+')').join(', ')+'.</p>':'')
