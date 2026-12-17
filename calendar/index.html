@@ -2,16 +2,17 @@
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://cy641608.tw1.ru/volna/api.php; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; worker-src 'self' blob:; base-uri 'none'; object-src 'none'; form-action 'self'">
 <title>volna influence — календарь публикаций</title>
-<link rel="icon" href="shushuki/icon.svg"><link rel="stylesheet" href="style.css?v=19">
+<link rel="icon" href="shushuki/icon.svg"><link rel="stylesheet" href="style.css?v=20">
 </head><body>
 <div id="gate">
 
 <form id="login"><img class="brand" src="shushuki/volna.svg" width="724" height="259" alt="Volna Influence">
 <h1>Планируйте выходы<br>блогеров волнами</h1>
 <p>Календарь подскажет, какие публикации перенести и на какой день.</p>
-<label>Пароль<input id="pw" autocomplete="current-password" type="password" placeholder="Введите пароль" required></label>
-<button class="blue">Войти в календарь <span>→</span></button><div id="error" role="alert"></div>
+<div id="regfields" hidden><label>Бренд или проект<input id="regname" maxlength="75" autocomplete="off" placeholder="Например, осенняя кампания"></label><label>Ваше имя и контакт<input id="regowner" maxlength="120" autocomplete="name" placeholder="Имя, телеграм или почта"></label><small>Название и контакт увидит администратор сервиса.</small></div>
+<label><span id="pwlabel">Пароль</span><input id="pw" autocomplete="current-password" type="password" placeholder="Введите пароль" required></label>
+<button class="blue">Войти в календарь <span>→</span></button><button type="button" id="regtoggle" class="bare">Создать календарь</button><div id="error" role="alert"></div>
 </form><div class="shushuki-hero"><img src="shushuki/whisper.webp" width="1536" height="1024" fetchpriority="high" alt="Шушуки делятся секретом"></div></div>
 <main id="root" hidden></main><dialog id="modal"></dialog><div id="toast" role="status"></div>
-<script src="lib/zip.js"></script><script src="lib/csv.js"></script><script src="import.js?v=7"></script><script src="app.js?v=32"></script>
+<script src="lib/zip.js"></script><script src="lib/csv.js"></script><script src="import.js?v=7"></script><script src="app.js?v=33"></script>
 </body></html>
