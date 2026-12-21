@@ -718,6 +718,7 @@ document.addEventListener('click',async e=>{
  case 'brief':briefs();break;
  case 'sales':salesBox();break;
  case 'salescsv':salesCsv();break;
+ case 'salessort':{const col=Number(id),first=col===0||col===5&&salesBy==='item'?1:-1,x=$('#salesOut .salesScroll').scrollLeft;salesSort=salesSort?.col!==col?{col,dir:first}:salesSort.dir===first?{col,dir:-first}:null;salesTable();$('#salesOut .salesScroll').scrollLeft=x;break}
  case 'salesview':salesBy=id;salesTable();break;
  case 'salesrow':{const g=$('#salesOut').querySelectorAll('tbody.g')[Number(id)];const on=g.classList.toggle('open');g.querySelector('.salesName').setAttribute('aria-expanded',on);break}
  case 'salessave':salesStore();break;
@@ -810,19 +811,27 @@ function salesDelta(a,b){
  const d=b-a,pct=a?Math.round(d/a*100):null,strong=Math.abs(d)>=5&&(pct===null||Math.abs(pct)>=10);
  return '<span class="delta '+(strong?(d>0?'up':'down'):'flat')+'">'+(strong?(d>0?'▲ ':'▼ '):'')+(pct===null?(d?'+'+fmt(d):'0'):(pct>0?'+':'')+pct+'%')+'</span>'
 }
+/* Сортировка по клику на заголовок. В числовых колонках порядок по изменению в штуках, а не в процентах: 1 → 3 это не рост на 200%. */
+let salesSort=null;
+function salesOrder(list){
+ if(!salesSort)return list;
+ const {col,dir}=salesSort,val=x=>col===0?(x.n??x.name):col===1?x.d:col<5?x.after[col-2]-x.before[col-2]:x.who?x.who.join(', '):x.site;
+ return [...list].sort((a,b)=>{const u=val(a),v=val(b);if(u==null||v==null)return (u==null)-(v==null);return dir*(typeof u==='string'?u.localeCompare(v,'ru'):u-v)})
+}
 function salesTable(warnings=[]){
  const s=salesShown,ready=s.rows.filter(r=>r.full),waiting=s.rows.filter(r=>!r.full),saved=p.sales===s;
  const pair=(r,i)=>'<td>'+fmt(r.before[i])+' → <b>'+fmt(r.after[i])+'</b><br>'+salesDelta(r.before[i],r.after[i])+'</td>';
  const byItem=salesBy==='item',goods=salesGoods(ready),sum={before:salesSum(goods,'before'),after:salesSum(goods,'after')};
- const head='<tr><th>'+(byItem?'Вещь':'Блогер')+'</th><th>'+(byItem?'Первый выход':'Выход')+'</th><th>Просмотры товаров</th><th>В корзину</th><th>Куплено</th><th>'+(byItem?'Кто показал':'Покупки по всему сайту')+'</th></tr>';
+ const head='<tr>'+[byItem?'Вещь':'Блогер',byItem?'Первый выход':'Выход','Просмотры товаров','В корзину','Куплено',byItem?'Кто показал':'Покупки по всему сайту'].map((t,c)=>{const on=salesSort?.col===c;return '<th aria-sort="'+(on?(salesSort.dir<0?'descending':'ascending'):'none')+'"><button type="button" class="salesSort" data-a="salessort:'+c+'">'+t+' <span>'+(on?(salesSort.dir<0?'↓':'↑'):'↕')+'</span></button></th>'}).join('')+'</tr>';
+ const shown=salesOrder(ready);
  const total='<tbody><tr class="total"><td>Итого · '+goods.length+' '+plural(goods.length,'вещь','вещи','вещей')+'</td><td></td>'+pair(sum,0)+pair(sum,1)+pair(sum,2)+'<td></td></tr></tbody>';
  const view=(key,label)=>'<button type="button" data-a="salesview:'+key+'" aria-pressed="'+(salesBy===key)+'">'+label+'</button>';
  $('#salesOut').innerHTML=warnings.map(w=>'<p class="att">'+esc(w)+'</p>').join('')+
   '<p><b>'+(saved?'Расчёт от '+dateLabel(s.at)+', виден всей команде.':'Этот расчёт видите только вы.')+'</b> '+esc(salesStatus)+'</p>'+
   (!saved&&ready.length?btn('salessave',p.sales?'Заменить таблицу команды':'Сохранить для команды','blue'):'')+
   '<p>Данные за '+dateLabel(s.from)+'–'+dateLabel(s.to)+'. Сравниваем 7 дней до выхода и 7 дней начиная с выхода.</p>'+
-  (ready.length?'<div class="salesViews">'+view('blogger','По блогерам')+view('item','По вещам')+'</div><div class="salesScroll"><table class="sales">'+head+total+(byItem?'<tbody>'+goods.map(g=>'<tr><td>'+esc(g.name)+' <small>'+esc(g.id)+'</small></td><td>'+dateLabel(g.d)+'</td>'+pair(g,0)+pair(g,1)+pair(g,2)+'<td>'+esc(g.who.join(', '))+'</td></tr>').join('')+'</tbody>':ready.map((r,k)=>'<tbody class="g"><tr><td><button type="button" class="salesName" data-a="salesrow:'+k+'" aria-expanded="false">'+esc(r.n)+' · '+r.items.length+' '+plural(r.items.length,'вещь','вещи','вещей')+'</button></td><td>'+dateLabel(r.d)+'</td>'+pair(r,0)+pair(r,1)+pair(r,2)+'<td>'+signed(r.site)+'</td></tr>'+r.items.map(i=>'<tr class="item"><td>'+esc(i.name)+' <small>'+esc(i.id)+'</small></td><td></td>'+pair(i,0)+pair(i,1)+pair(i,2)+'<td></td></tr>').join('')+'</tbody>').join(''))+'</table></div>'+
-   '<p><b>Как читать.</b> Это совпадение по времени, а не доказательство, что купили из-за блогера. Сравнивайте рост покупок вещей блогера с ростом по всему сайту. ▲ и ▼ стоят там, где изменение не меньше 10% и 5 штук; серые цифры — почти без изменений. Покупки штучные: разницу в несколько штук выводом не считаем. Каждая вещь в «Итого» и «По вещам» посчитана один раз, за неделю до и после первого выхода с ней.</p>'+btn('salescsv','Скачать CSV')
+  (ready.length?'<div class="salesViews">'+view('blogger','По блогерам')+view('item','По вещам')+'</div><div class="salesScroll"><table class="sales">'+head+total+(byItem?'<tbody>'+salesOrder(goods).map(g=>'<tr><td>'+esc(g.name)+' <small>'+esc(g.id)+'</small></td><td>'+dateLabel(g.d)+'</td>'+pair(g,0)+pair(g,1)+pair(g,2)+'<td>'+esc(g.who.join(', '))+'</td></tr>').join('')+'</tbody>':shown.map((r,k)=>'<tbody class="g"><tr><td><button type="button" class="salesName" data-a="salesrow:'+k+'" aria-expanded="false">'+esc(r.n)+' · '+r.items.length+' '+plural(r.items.length,'вещь','вещи','вещей')+'</button></td><td>'+dateLabel(r.d)+'</td>'+pair(r,0)+pair(r,1)+pair(r,2)+'<td>'+signed(r.site)+'</td></tr>'+salesOrder(r.items).map(i=>'<tr class="item"><td>'+esc(i.name)+' <small>'+esc(i.id)+'</small></td><td></td>'+pair(i,0)+pair(i,1)+pair(i,2)+'<td></td></tr>').join('')+'</tbody>').join(''))+'</table></div>'+
+   '<p><b>Как читать.</b> Это совпадение по времени, а не доказательство, что купили из-за блогера. Сравнивайте рост покупок вещей блогера с ростом по всему сайту. ▲ и ▼ стоят там, где изменение не меньше 10% и 5 штук; серые цифры — почти без изменений. Нажмите на заголовок колонки, чтобы отсортировать: в цифрах — по изменению в штуках, сначала самый большой рост, повторное нажатие — самое большое падение, третье — исходный порядок. Покупки штучные: разницу в несколько штук выводом не считаем. Каждая вещь в «Итого» и «По вещам» посчитана один раз, за неделю до и после первого выхода с ней.</p>'+btn('salescsv','Скачать CSV')
   :'<p>Нет выходов, для которых есть полная неделя до и после.</p>')+
   (waiting.length?'<p>Пока рано считать: '+waiting.map(r=>esc(r.n)+' ('+dateLabel(r.d)+')').join(', ')+'.</p>':'')
 }
