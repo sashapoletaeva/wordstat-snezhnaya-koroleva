@@ -1,3 +1,5 @@
+// Старая ссылка на GitHub ведёт на новый адрес.
+if(location.hostname==='sashapoletaeva.github.io')location.replace('https://volna-influence.ru/sq');
 'use strict';
 const $=q=>document.querySelector(q),esc=s=>String(s??'').replace(/[<>"'&]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let projects,owner=false,admin=true,active='sq',p,month,mode='plan',view='wave',timer,busy=false;
