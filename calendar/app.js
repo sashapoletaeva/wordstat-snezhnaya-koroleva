@@ -16,7 +16,7 @@ async function api(action,data={}){
  }
  if(res.ok){const scope=res.headers.get('X-Volna-Scope');if(scope){admin=scope!=='project';owner=scope==='admin'}}
  if(res.status===401||action==='logout')sessionKey='';
- if(res.ok&&action==='public')return res.arrayBuffer();
+ if(res.ok&&(action==='public'||action==='sheetfile'))return res.arrayBuffer();
  const out=await res.json().catch(()=>({error:'Сервер не ответил. Повторите попытку.'}));
  if(!res.ok||out.error){if(res.status===401){$('#gate').hidden=false;$('#root').hidden=true;$('#modal').close()}throw Error(out.error||'Ошибка сервера')}return out
 }
@@ -766,6 +766,33 @@ async function connect(){
  openBox('Подключить закрытую таблицу','<p>В аккаунте читателя создайте отдельный проект в <a href="https://script.google.com/home/start" rel="noopener" target="_blank">Google Apps Script</a>. Исходная таблица останется без изменений.</p><ol><li>Скачайте код ниже и вставьте его вместо содержимого Code.gs. Храните файл как пароль. При повторном скачивании прежний ключ перестанет работать.</li><li>Сохраните и запустите функцию connectVolna. Разрешите чтение таблицы и отправку выбранных полей на сервер Volna.</li><li>Скрипт передаст даты, авторов, площадки, просмотры и статусы каждые 30 минут. При следующем открытии календаря или пока он открыт данные обновятся. Для отключения удалите триггер syncVolna в Apps Script.</li></ol>'+btn('getcode','Скачать код для Google','blue'));
  $('[data-a=getcode]').onclick=async()=>{try{const tpl=await(await fetch('sync.txt')).text();const res=await api('pair',{sheet});download(tpl.replace('SHEET_ID',sheet).replace('SYNC_KEY',res.key).replace('PUSH_URL',new URL('api.php?do=push',apiRoot).href),'Volna.gs','text/plain');$('#modal').close()}catch(e){showError(e)}}
 }
+// То же слияние, что и при ежечасной выгрузке: правки, тезисы и прогнозы сохраняются.
+function refreshed(old,tabs){
+ const booked=x=>!x.extra&&!x.draft,same=x=>norm(x.n.replace(/ *\((TG|YT\+VK)\)$/i,''))+'|'+x.month;
+ const next=updated(old,combine(tabs,'2026-12'),{}),before=old.rows.filter(booked),after=next.rows.filter(booked);
+ if(after.length<before.length*.85||before.some(x=>x.done&&!after.some(y=>y.done&&same(y)===same(x))))throw Error('В таблице стало заметно меньше строк или пропали вышедшие публикации. Календарь не изменён.');
+ for(const x of after){
+  if(!x.v)x.v=before.find(y=>same(y)===same(x)&&y.pl===x.pl)?.v||0;
+  if(/https?:\/\/|@\w+\.|\+7\s?\d/i.test(x.note||''))x.note='Уточнить по трекеру';
+  if(x.n==='Ида Галич'&&(x.pl==='TG'||x.pl==='YT+VK'))x.n+=' ('+x.pl+')';
+ }
+ return next
+}
+// Сервер читает таблицу сервисным аккаунтом Google; календарь команды забирает изменения, пока открыт.
+let autoBad=0,autoBusy=false;
+async function autoRefresh(){
+ if(autoBusy||!admin||active!=='sq'||!p||busy||document.hidden||$('#root').hidden||$('#modal').open)return;
+ autoBusy=true;const prev=p,free=()=>p===prev&&active==='sq'&&!busy&&!$('#modal').open;let at=0;
+ try{
+  at=(await api('sheetinfo').catch(()=>({}))).at||0;
+  if(!at||at<=(prev.at||0)||at===autoBad||!free())return;
+  const all=book(await api('sheetfile'));if(!free())return;
+  const tabs=Object.fromEntries(Object.entries(all).filter(([name])=>/^(МП |Статус реализации|Отч[её]т$)/i.test(name)));
+  const stamp='Google Sheets · '+new Date(at*1000).toLocaleString('ru-RU',{timeZone:'Europe/Moscow',day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'})+' МСК · автоматически';
+  await save({...refreshed(prev,tabs),hourly:true,remote:false,synced:false,at:Math.floor(Date.now()/1000),stamp},'Получены свежие данные из таблицы','sq')
+ }catch(e){autoBad=at;notice(e.message)}finally{autoBusy=false}
+}
+setTimeout(autoRefresh,5000);setInterval(autoRefresh,60000);
 async function checkPending(force=false){
  if(!p.source||busy||$('#modal').open)return;let prev=p,id=active,tab=await api('pending',{at:p.at||0});if(p!==prev||$('#modal').open)return;
  let tabs=tab?.sheet===getId(p.source)?tab.tabs:null;
