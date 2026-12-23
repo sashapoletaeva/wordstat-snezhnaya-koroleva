@@ -57,7 +57,8 @@ function combine(tabs,base){
  if(/отмен|отказ|не состоится/i.test(st))continue;
  const fact=parseDate(fr,m.slice(0,4)),txt=raw||parentDate,slot=txt.match(/(?:ютуб|youtube)[^\n]{0,80}?слот\s+(\d{1,2}\.\d{1,2})/i);
  const plan=parseDate(slot&&/^(YT|VK)$/i.test(pl)?slot[1]:txt,m.slice(0,4)),d=fact||plan;
- const done=/^(опубликован|выш|да$|размещен|готово|published)/i.test(st)||!!fact&&h.status<0;
+ // Заполненная «Дата ФАКТ выхода» (не из будущего) означает, что пост вышел: статус и ссылку вносят позже.
+ const done=/^(опубликован|выш|да$|размещен|готово|published)/i.test(st)||!!fact&&fact<=new Date(Date.now()+108e5).toISOString().slice(0,10);
  const check=!!(fact&&!done||done&&!fact&&h.fact>=0);
  const when=d?d.slice(0,7):m;
  let group=when+norm(last)+'|'+d+'|'+done+'|'+check;
