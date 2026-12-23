@@ -33,6 +33,24 @@ const monthWords=['январ','феврал','март','апрел','мая','
 function mFrom(s,base){s=textOf(s).toLowerCase().replace('май','мая');let mi=monthWords.findIndex(w=>s.includes(w));return mi<0?base:(s.match(/20\d{2}/)?.[0]||base.slice(0,4))+'-'+pad(mi+1)}
 function headers(ar){let names=ar.map(norm),find=re=>names.findIndex(n=>re.test(n||''));
 return {items:find(/^списоквещей/),name:find(/^(блогер|имяблогера|автор|инфлюенсер|ник|канал|blogger|name|блогерканал|названиеканала)$/),pl:find(/^(площадка|платформа|соцсеть|platform)/),v:find(/^(прогнозпросмотр|просмотр|охватпрогноз|планпросмотр|прогнозохват|охват$|views|reach|прогноз$)/),plan:find(/^(датавыходаплан|дата$|плановаядата|датаформат|датапубликации|датаразмещения|датавыхода$|датаплан|date$|план$|пландата|датаинтеграции)/),fact:find(/^(датавыходафакт|датапубликациифакт|датaфакт|датафакт|фактическаядата|факт$)/),status:find(/^статуспубликации/)>=0?find(/^статуспубликации/):find(/^(статус|status)$/),script:find(/^(текстсценария|сценарий|текст|бриф|тезисы|посыл|ключеваямысль)$/)}}
+// Факт просмотров и охвата по каждой публикации из листа «Отчет».
+function factReport(tabs,base){
+ const out=new Map();
+ for(const [tab,rr] of Object.entries(tabs)){
+ if(!/^отч[её]т/i.test(tab)||!Array.isArray(rr))continue;
+ let m=base,last='',col=-1;
+ for(const row of rr){
+ const n=textOf(row[0]),pl=textOf(row[1]);
+ if(/^[а-я]+ 20\d\d$/i.test(n)&&!pl){m=mFrom(n,m);continue}
+ if(/^блогер$/i.test(n)){col=Array.from(row,norm).indexOf('факт');continue}
+ if(n)last=n;
+ if(col<0||!last||!pl)continue;
+ const fv=number(row[col]),fr=number(row[col+3]);
+ if(fv>0||fr>0){const k=m+norm(last)+'|'+norm(pl);(out.get(k)||out.set(k,[]).get(k)).push({...(fv>0?{fv}:{}),...(fr>0?{fr}:{})})}
+ }
+ }
+ return out
+}
 function combine(tabs,base){
  let block=new Set(),plans=new Map(),placement=[],seen=new Set(),counts={},hasStatus=Object.keys(tabs).some(k=>/статус реализации/i.test(k));
  for(let [tab,rr] of Object.entries(tabs)){
@@ -70,14 +88,20 @@ function combine(tabs,base){
  placement.push(rec)
  }
  if(isStatus)(rec.wares??=new Set()).add(block);
+ for(const one of pl.split('+').filter(Boolean))(rec.parts??=[]).push({pl:one.trim()});
  rec.pl=[...new Set([...rec.pl.split('+'),pl].filter(Boolean))].join('+');rec.v+=Math.max(0,v);
  }
  }
  for(const [key,items] of plans){
  const rr=placement.filter(x=>x.key===key);if(!rr.length||rr.some(x=>x.v))continue;
+ for(const {pl,v} of items){const part=rr.flatMap(x=>x.parts||[]).find(y=>!y.v&&norm(y.pl)===norm(pl));if(part&&v>0)part.v=v}
  for(const {pl,v} of items){let hit=rr.find(x=>x.pl.split('+').includes(pl));if(hit||rr.length===1)(hit||rr[0]).v+=v}
  }
  if(!placement.length)throw Error('Нет строк для календаря. Добавьте столбцы «Блогер» и «Дата выхода ПЛАН» или «Дата».');
+ const facts=factReport(tabs,base);
+ for(const x of placement)for(const part of x.parts||[])Object.assign(part,facts.get(x.key+'|'+norm(part.pl))?.shift());
+ // Постов в отчёте больше, чем строк в статусах: добавляем их к публикациям того же автора и площадки.
+ for(const [k,left] of facts)for(const one of left){const x=placement.find(x=>k.startsWith(x.key+'|')&&x.parts?.some(y=>k===x.key+'|'+norm(y.pl)));if(x)x.parts.push({pl:x.parts.find(y=>k===x.key+'|'+norm(y.pl)).pl,...one})}
  return placement.map(({group,key,wares,...x})=>{const items=[...new Set([...(wares||[])].flatMap(set=>[...set]))].slice(0,60);return items.length?{...x,items}:x})
 }
 async function briefText(file){

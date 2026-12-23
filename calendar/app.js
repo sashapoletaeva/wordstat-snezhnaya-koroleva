@@ -132,7 +132,7 @@ function render(){
  if(!p.rows.length)return emptyProject();
  let l=rows(),waiting=l.filter(waitingForDate),needs=factList(),alerts=warn(l),done=l.filter(published),planned=l.filter(x=>dateOf(x)&&!needsFact(x)&&!published(x)),draft=l.every(x=>x.draft);
  $('#root').innerHTML='<nav><div class="wrap"><span class="brand"><img src="shushuki/volna.svg" alt="Volna Influence" width="126" height="45"></span><div class="actions">'+btn('help','Как пользоваться','bare')+btn('source','Источники')+(owner?btn('adminpanel','Админка'):'')+(admin?btn('import','＋ План','blue'):'')+btn('logout','Выйти','bare')+'</div></div></nav>'+
- '<div class="wrap page"><div class="line"><select class="name" aria-label="Проект" id="project">'+opts(Object.entries(projects).map(([id,o])=>[id,o.name]),active)+'</select><div class="actions">'+btn('brief','Бриф и сценарии')+(active==='sq'?btn('sales','Товары и продажи'):'')+btn('csv','Скачать CSV ↓')+'</div></div>'+
+ '<div class="wrap page"><div class="line"><select class="name" aria-label="Проект" id="project">'+opts(Object.entries(projects).map(([id,o])=>[id,o.name]),active)+'</select><div class="actions">'+btn('brief','Бриф и сценарии')+(active==='sq'?btn('sales','Товары и продажи'):'')+btn('status','Статус для клиента')+btn('csv','Скачать CSV ↓')+'</div></div>'+
  '<details class="idea"><summary>Планируем размещения волнами: с паузами реклама продаёт лучше, чем в один день. <strong>О подходе</strong></summary>'+method+'</details>'+
  '<div class="board"><div class="line tools">'+tabs()+'<div class="actions"><select class="modepick" id="view" aria-label="Вид">'+opts([['wave','Кружки'],['grid','Календарь'],['list','Список']],view)+'</select>'+(l.some(canMove)&&(draft||active!=='sq')?btn('auto','Собрать волну','blue'):'')+'</div></div>'+
  '<div class="metrics">'+(draft?'<b>Черновик · '+l.length+' '+plural(l.length,'слот','слота','слотов')+'</b>':'<b>Вышло '+done.length+' из '+l.filter(x=>!x.extra).length+'</b>')+'<span>Впереди <b>'+planned.filter(x=>!x.extra).length+'</b>'+(planned.some(x=>x.extra)?' + '+planned.filter(x=>x.extra).length+' '+plural(planned.filter(x=>x.extra).length,'кандидат','кандидата','кандидатов'):'')+' · прогноз просмотров <b>'+short(sum(planned))+'</b>'+(done.some(x=>Number.isFinite(p.fact?.[x.id]))?' · факт <b>'+short(sum(done))+'</b>':'')+'</span>'+btn('waiting','Без даты · '+waiting.length)+(needs.length?btn('facts','Сверить факт · '+needs.length,'att'):'')+(alerts.length?btn('review','В один день · '+alerts.length,'att'):'')+(mode==='suggest'&&l.some(moved)?btn('reset','Сбросить переносы'):'')+'</div>'+
@@ -200,6 +200,9 @@ const demandSets={
  ]
 };
 let market=winterSnapshot,lastMarket=0,brand=[];
+// Те же пять фраз бренда за зиму 2025/26, по неделям, Россия. Дневной ряд считает точную фразу и даёт около 52% недельного, поэтому фон приблизительный.
+const brandPrev={"2025-10-27":43045,"2025-11-03":50731,"2025-11-10":60314,"2025-11-17":63986,"2025-11-24":47240,"2025-12-01":41447,"2025-12-08":46815,"2025-12-15":43950,"2025-12-22":40495,"2025-12-29":36177,"2026-01-05":42320,"2026-01-12":36110,"2026-01-19":31680,"2026-01-26":29760};
+function prevYearDay(d){const x=new Date(Date.parse(d)-364*86400000),mon=new Date(x-((x.getUTCDay()+6)%7)*86400000).toISOString().slice(0,10);return brandPrev[mon]?brandPrev[mon]*.52/7:null}
 async function refreshMarket(){
  if(!projects||Date.now()-lastMarket<3600000)return;
  lastMarket=Date.now();
@@ -537,11 +540,15 @@ function brandTrack(days,cell,axis){
  if(active!=='sq')return '';
  const num=(s,d)=>Number.isSafeInteger(s.daily[d])&&s.daily[d]>=0?s.daily[d]:null;
  const sums=days.map(d=>{const v=brand.map(s=>num(s,d)).filter(n=>n!==null);return v.length&&num(brand[0],d)!==null?v.reduce((a,b)=>a+b,0):null});
- const last=days.filter((d,i)=>sums[i]!==null).at(-1);if(!last)return '';
- const top=Math.max(1,...sums.filter(n=>n!==null)),thousands=n=>(n/1000).toFixed(1).replace('.',',')+'т';
- return axis('Запросы бренда','Вордстат · по '+dateLabel(last),days.map((d,i)=>{const n=sums[i];if(n===null)return cell(d,'');
-  const hint=dateLabel(d)+' · '+fmt(n)+' запросов\n'+brand.map(s=>s.phrase+': '+(num(s,d)===null?'нет данных':fmt(num(s,d)))).join('\n');
-  return cell(d,'<div class="bar brandbar" title="'+esc(hint)+'" style="height:'+Math.max(3,62*n/top)+'px"><small>'+thousands(n)+'</small></div>')}).join(''),'bars queries')
+ const last=days.filter((d,i)=>sums[i]!==null).at(-1),before=days.map(prevYearDay);
+ if(!last&&!before.some(n=>n))return '';
+ const top=Math.max(1,...sums.filter(n=>n!==null),...before.filter(n=>n!==null)),thousands=n=>(n/1000).toFixed(1).replace('.',',')+'т',height=n=>Math.max(3,62*n/top);
+ return axis('Запросы бренда',(last?'Вордстат · по '+dateLabel(last):'Вордстат')+'<br><i class="prevkey"></i>фон — год назад',days.map((d,i)=>{const n=sums[i],was=before[i];
+  const yearAgo=was?'Год назад в эту неделю ≈ '+fmt(Math.round(was))+' в день':'';
+  const back=was?'<i class="prevyear" title="'+esc(yearAgo)+'" style="height:'+height(was)+'px"></i>':'';
+  if(n===null)return cell(d,back);
+  const hint=dateLabel(d)+' · '+fmt(n)+' запросов\n'+(yearAgo?yearAgo+'\n':'')+brand.map(s=>s.phrase+': '+(num(s,d)===null?'нет данных':fmt(num(s,d)))).join('\n');
+  return cell(d,back+'<div class="bar brandbar" title="'+esc(hint)+'" style="height:'+height(n)+'px"><small>'+thousands(n)+'</small></div>')}).join(''),'bars queries')
 }
 function waves(list){
  const days=Array.from({length:nDays()},(_,i)=>day(i+1)),groups=days.map(d=>list.filter(x=>dateOf(x)===d)),top=Math.max(1,...groups.map(sum));
@@ -646,6 +653,30 @@ function updated(old,rows,patch){
  const drafts=old.rows.filter(x=>x.draft&&!rows.some(y=>y.month===x.month)||x.extra&&rows.some(y=>y.month===x.month)&&!rows.some(y=>y.month===x.month&&norm(y.n)===norm(x.n)));for(let x of drafts)if(old.moves[x.id])moves[x.id]=old.moves[x.id];
  return {...old,...patch,rows:[...rows,...drafts],moves}
 }
+const platformNames={IG:'ИГ',TG:'ТГ',VK:'ВК',YT:'Youtube'};
+// Охват факт из таблицы, иначе 80% фактических просмотров (ТГ — 100%).
+const reachOf=x=>x.fr||(x.fv?Math.round(x.fv*(x.pl==='TG'?1:.8)):0);
+function statusReport(until){
+ const list=p.rows.filter(x=>x.month===month&&!x.extra&&!x.draft);
+ const parts=rr=>rr.flatMap(x=>(x.parts?.length?x.parts:String(x.pl||'').split('+').filter(Boolean).map(pl=>({pl}))).map(y=>({...y,who:norm(x.n.replace(/ *\((TG|YT\+VK)\)$/i,''))})));
+ const all=parts(list),done=parts(list.filter(published)),rest=list.filter(x=>!published(x));
+ const near=rest.filter(x=>x.d&&x.d<=until),work=parts(near);
+ const count=a=>a.length+' '+plural(a.length,'публикация','публикации','публикаций')+' / '+new Set(a.map(x=>x.who)).size+' '+plural(new Set(a.map(x=>x.who)).size,'автор','автора','авторов');
+ const reach=a=>a.reduce((s,x)=>s+reachOf(x),0);
+ const lines=(a,withReach)=>[...new Set(['IG','TG','VK','YT',...a.map(x=>x.pl)])].map(pl=>[pl,a.filter(x=>x.pl===pl)]).filter(([,b])=>b.length).map(([pl,b])=>(platformNames[pl]||pl||'Без площадки')+' '+count(b)+(withReach?' / охват '+(reach(b)?short(reach(b)):'нет данных'):''));
+ const name=new Date(month+'-15T12:00:00').toLocaleDateString('ru-RU',{month:'long'}).toUpperCase();
+ const text=['ПЛАН '+name+': '+count(all),'','РЕАЛИЗОВАНО на '+dateLabel(today())+' — '+count(done)+(reach(done)?' / охват '+short(reach(done)):'')+', из них:',...lines(done,true),'','В РАБОТЕ до '+dateLabel(until)+' — '+count(work)+', из них:',...lines(work,false)].join('\n');
+ const late=near.filter(x=>x.d<today()),after=parts(rest.filter(x=>x.d>until)),undated=parts(rest.filter(x=>!x.d)),noFact=done.filter(x=>!reachOf(x));
+ const notes=[noFact.length?'Без фактического охвата в листе «Отчет»: '+noFact.length+' из '+done.length+'. В сумму они не вошли.':'',late.length?'Дата прошла, а факта нет: '+late.map(x=>x.n+' ('+dateLabel(x.d)+')').join(', ')+'.':'',after.length?'Запланированы после '+dateLabel(until)+': '+count(after)+'.':'',undated.length?'Без даты: '+count(undated)+'.':''].filter(Boolean);
+ return {text,notes}
+}
+function clientStatus(){
+ const d=new Date(today()+'T12:00:00Z');d.setUTCDate(d.getUTCDate()+((7-d.getUTCDay())%7||7));
+ openBox('Статус для клиента','<p>'+esc(p.stamp||'')+'</p><label>В работе до<input type="date" id="until" value="'+d.toISOString().slice(0,10)+'"></label><textarea id="statusText" rows="16" style="width:100%"></textarea><div id="statusNotes"></div><button type="button" class="blue" id="copyStatus">Скопировать</button>');
+ const paint=()=>{const r=statusReport($('#until').value||today());$('#statusText').value=r.text;$('#statusNotes').innerHTML=r.notes.length?'<p><b>Проверьте перед отправкой</b></p>'+r.notes.map(n=>'<p><small>'+esc(n)+'</small></p>').join(''):''};
+ $('#until').onchange=paint;paint();
+ $('#copyStatus').onclick=async()=>{const t=$('#statusText');try{await navigator.clipboard.writeText(t.value)}catch{t.select();document.execCommand('copy')}$('#copyStatus').textContent='Скопировано'}
+}
 function sources(isNew=false){
  const url=isNew?'':p.source||'';
  openBox(isNew?'Новый план':'Источники проекта',(isNew?'':'<p>'+esc(p.stamp)+'</p><p>'+(!p.source?'Источник — загруженный файл.':p.remote?'Проверяем ссылку каждые 30 минут при открытом календаре.':p.hourly?'Таблица проверяется раз в час через Codex, пока Mac доступен и в Chrome открыт доступ к Google. Время последней успешной выгрузки указано выше.':p.synced?'Закрытая таблица подключена через Google Apps Script.':'Автообновление не подключено. Выполните настройку ниже для закрытой таблицы.')+'</p>')+
@@ -728,6 +759,7 @@ document.addEventListener('click',async e=>{
  case 'pair':await connect();break;
  case 'import':sources(true);break;
  case 'csv':toCSV();break;
+ case 'status':clientStatus();break;
  case 'example':download('\ufeffБлогер;Площадка;Прогноз просмотров;Дата выхода ПЛАН;Дата выхода ФАКТ;Статус публикации\nАвтор 1;TG;250000;'+day(5)+';;План\nАвтор 2;VK;75000;'+day(8)+';;План\nАвтор 3;TG;14000;'+day(11)+';;План','Пример плана.csv','text/csv');break;
  }}catch(e){showError(e)}
 });
