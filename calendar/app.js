@@ -667,13 +667,21 @@ function statusReport(until){
  const name=new Date(month+'-15T12:00:00').toLocaleDateString('ru-RU',{month:'long'}).toUpperCase();
  const text=['ПЛАН '+name+': '+count(all),'','РЕАЛИЗОВАНО на '+dateLabel(today())+' — '+count(done)+(reach(done)?' / охват '+short(reach(done)):'')+', из них:',...lines(done,true),'','В РАБОТЕ до '+dateLabel(until)+' — '+count(work)+', из них:',...lines(work,false)].join('\n');
  const late=near.filter(x=>x.d<today()),after=parts(rest.filter(x=>x.d>until)),undated=parts(rest.filter(x=>!x.d)),noFact=done.filter(x=>!reachOf(x));
- const notes=[noFact.length?'Без фактического охвата в листе «Отчет»: '+noFact.length+' из '+done.length+'. В сумму они не вошли.':'',late.length?'Дата прошла, а факта нет: '+late.map(x=>x.n+' ('+dateLabel(x.d)+')').join(', ')+'.':'',after.length?'Запланированы после '+dateLabel(until)+': '+count(after)+'.':'',undated.length?'Без даты: '+count(undated)+'.':''].filter(Boolean);
- return {text,notes}
+ // Что проверить перед отправкой: по строке на автора.
+ const names=(a,extra)=>[...a.reduce((m,x)=>m.set(x.n,[...(m.get(x.n)||[]),x.pl].filter(Boolean)),new Map())].map(([n,pl])=>n+' ('+extra(n,[...new Set(pl)])+')');
+ const author=a=>a.map(y=>({...y,n:list.find(x=>norm(x.n.replace(/ *\((TG|YT\+VK)\)$/i,''))===y.who)?.n||y.who}));
+ const notes=[
+  ['Нет фактических просмотров в листе «Отчет» (в охват не вошли)',names(author(noFact),(n,pl)=>pl.map(x=>platformNames[x]||x).join(', '))],
+  ['Дата выхода прошла, а даты факта нет',late.map(x=>x.n+' ('+dateLabel(x.d)+')')],
+  ['Нет даты выхода',names(author(undated),(n,pl)=>pl.map(x=>platformNames[x]||x).join(', '))]
+ ].filter(x=>x[1].length);
+ const later=after.length?'Запланированы после '+dateLabel(until)+': '+count(after)+'.':'';
+ return {text,notes,later}
 }
 function clientStatus(){
  const d=new Date(today()+'T12:00:00Z');d.setUTCDate(d.getUTCDate()+((7-d.getUTCDay())%7||7));
  openBox('Сводка за месяц','<p>'+esc(p.stamp||'')+'</p><label>В работе до<input type="date" id="until" value="'+d.toISOString().slice(0,10)+'"></label><textarea id="statusText" rows="16" style="width:100%"></textarea><div id="statusNotes"></div><button type="button" class="blue" id="copyStatus">Скопировать</button>');
- const paint=()=>{const r=statusReport($('#until').value||today());$('#statusText').value=r.text;$('#statusNotes').innerHTML=admin&&r.notes.length?'<p><b>Для команды · клиент этого не видит</b></p>'+r.notes.map(n=>'<p><small>'+esc(n)+'</small></p>').join(''):''};
+ const paint=()=>{const r=statusReport($('#until').value||today());$('#statusText').value=r.text;$('#statusNotes').innerHTML=admin?(r.notes.length?'<h3>Что проверить</h3>'+r.notes.map(([title,items])=>'<p><b>'+esc(title)+'</b></p><ul>'+items.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul>').join(''):'')+(r.later?'<p><small>'+esc(r.later)+'</small></p>':''):''};
  $('#until').onchange=paint;paint();
  $('#copyStatus').onclick=async()=>{const t=$('#statusText');try{await navigator.clipboard.writeText(t.value)}catch{t.select();document.execCommand('copy')}$('#copyStatus').textContent='Скопировано'}
 }
