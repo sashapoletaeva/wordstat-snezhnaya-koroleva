@@ -672,7 +672,7 @@ function statusReport(until){
  const author=a=>a.map(y=>({...y,n:list.find(x=>norm(x.n.replace(/ *\((TG|YT\+VK)\)$/i,''))===y.who)?.n||y.who}));
  const notes=[
   ['Нет фактических просмотров в листе «Отчет» (в охват не вошли)',names(author(noFact),(n,pl)=>pl.map(x=>platformNames[x]||x).join(', '))],
-  ['Дата выхода прошла, а даты факта нет',late.map(x=>x.n+' ('+dateLabel(x.d)+')')],
+  ['Дата выхода прошла, а даты факта нет',late.map(x=>x.n+' ('+[[...new Set(parts([x]).map(y=>platformNames[y.pl]||y.pl))].join(', ')||'соцсеть не указана',dateLabel(x.d)].join(' · ')+')')],
   ['Нет даты выхода',names(author(undated),(n,pl)=>pl.map(x=>platformNames[x]||x).join(', '))]
  ].filter(x=>x[1].length);
  const later=after.length?'Запланированы после '+dateLabel(until)+': '+count(after)+'.':'';
