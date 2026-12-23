@@ -755,13 +755,15 @@ async function connect(){
  $('[data-a=getcode]').onclick=async()=>{try{const tpl=await(await fetch('sync.txt')).text();const res=await api('pair',{sheet});download(tpl.replace('SHEET_ID',sheet).replace('SYNC_KEY',res.key).replace('PUSH_URL',new URL('api.php?do=push',apiRoot).href),'Volna.gs','text/plain');$('#modal').close()}catch(e){showError(e)}}
 }
 /* Автообновление: скрипт Google присылает листы на сервер после правок в таблице. */
-const autoCode=`// Volna Influence: таблица сама присылает данные после правок. Храните файл как пароль.
+const autoCode=`/** @OnlyCurrentDoc */
+// Volna Influence: таблица сама присылает данные после правок. Храните файл как пароль.
+// Вставьте в скрипт самой таблицы: Расширения → Apps Script.
 const KEY = 'AUTO_KEY', SHEET = 'SHEET_ID', ENDPOINT = 'PUSH_URL';
 // Запустите эту функцию один раз.
 function start() {
-  ScriptApp.getProjectTriggers().forEach(t => ScriptApp.deleteTrigger(t));
-  ScriptApp.newTrigger('changed').forSpreadsheet(SHEET).onEdit().create();
-  ScriptApp.newTrigger('changed').forSpreadsheet(SHEET).onChange().create();
+  ScriptApp.getProjectTriggers().filter(t => ['changed', 'send'].includes(t.getHandlerFunction())).forEach(t => ScriptApp.deleteTrigger(t));
+  ScriptApp.newTrigger('changed').forSpreadsheet(SpreadsheetApp.getActive()).onEdit().create();
+  ScriptApp.newTrigger('changed').forSpreadsheet(SpreadsheetApp.getActive()).onChange().create();
   ScriptApp.newTrigger('send').timeBased().everyMinutes(1).create();
   changed();
   send();
@@ -771,7 +773,7 @@ function changed() { PropertiesService.getScriptProperties().setProperty('dirty'
 function send() {
   const props = PropertiesService.getScriptProperties(), dirty = props.getProperty('dirty');
   if (!dirty) return;
-  const book = SpreadsheetApp.openById(SHEET), zone = book.getSpreadsheetTimeZone(), tabs = {};
+  const book = SpreadsheetApp.getActive(), zone = book.getSpreadsheetTimeZone(), tabs = {};
   book.getSheets().forEach(sh => {
     const name = sh.getName(), h = Math.min(sh.getLastRow(), 4000), w = Math.min(sh.getLastColumn(), 60);
     if (!/^(МП |Статус реализации|Отч[её]т$)/i.test(name) || !h || !w) return;
@@ -806,7 +808,7 @@ async function autoRefresh(){
 setTimeout(autoRefresh,5000);setInterval(autoRefresh,60000);
 async function autoDialog(){
  const s=await api('autostate');
- openBox('Автообновление из таблицы','<p>'+(s.at?'Подключено. Таблица последний раз присылала данные '+esc(new Date(s.at*1000).toLocaleString('ru-RU',{timeZone:'Europe/Moscow'}))+' МСК.':'Пока не подключено. Настраивается один раз, дальше данные приходят сами через 1–2 минуты после правок в таблице, когда календарь открыт у команды.')+'</p><ol><li>Скачайте код.</li><li>На <a href="https://script.google.com/home/start" rel="noopener" target="_blank">script.google.com</a> замените всё в Code.gs этим кодом и сохраните.</li><li>Выберите функцию start, нажмите «Выполнить» и разрешите доступ. Всё, развертывание не нужно.</li></ol>'+btn('getauto','Скачать код','blue')+'<p><small>Повторное скачивание выдаёт новый ключ: старый код перестанет работать.</small></p>');
+ openBox('Автообновление из таблицы','<p>'+(s.at?'Подключено. Таблица последний раз присылала данные '+esc(new Date(s.at*1000).toLocaleString('ru-RU',{timeZone:'Europe/Moscow'}))+' МСК.':'Пока не подключено. Настраивается один раз, дальше данные приходят сами через 1–2 минуты после правок в таблице, когда календарь открыт у команды.')+'</p><ol><li>Скачайте код.</li><li>Откройте таблицу блогеров → «Расширения» → «Apps Script», вставьте код вместо пустой функции и сохраните.</li><li>Выберите функцию start, нажмите «Выполнить» и разрешите доступ. Всё, развертывание не нужно.</li></ol>'+btn('getauto','Скачать код','blue')+'<p><small>Повторное скачивание выдаёт новый ключ: старый код перестанет работать.</small></p>');
 }
 async function getAutoCode(){
  const sheet=getId(p.source),r=await api('autocode',{sheet});
