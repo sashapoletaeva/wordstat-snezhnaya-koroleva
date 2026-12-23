@@ -132,7 +132,7 @@ function render(){
  if(!p.rows.length)return emptyProject();
  let l=rows(),waiting=l.filter(waitingForDate),needs=factList(),alerts=warn(l),done=l.filter(published),planned=l.filter(x=>dateOf(x)&&!needsFact(x)&&!published(x)),draft=l.every(x=>x.draft);
  $('#root').innerHTML='<nav><div class="wrap"><span class="brand"><img src="shushuki/volna.svg" alt="Volna Influence" width="126" height="45"></span><div class="actions">'+btn('help','Как пользоваться','bare')+btn('source','Источники')+(owner?btn('adminpanel','Админка'):'')+(admin?btn('import','＋ План','blue'):'')+btn('logout','Выйти','bare')+'</div></div></nav>'+
- '<div class="wrap page"><div class="line"><select class="name" aria-label="Проект" id="project">'+opts(Object.entries(projects).map(([id,o])=>[id,o.name]),active)+'</select><div class="actions">'+btn('brief','Бриф и сценарии')+(active==='sq'?btn('sales','Товары и продажи'):'')+btn('status','Сводка за месяц')+(admin&&active==='sq'?btn('refresh','Обновить сейчас'):'')+btn('csv','Скачать CSV ↓')+'</div></div>'+
+ '<div class="wrap page"><div class="line"><select class="name" aria-label="Проект" id="project">'+opts(Object.entries(projects).map(([id,o])=>[id,o.name]),active)+'</select><div class="actions">'+btn('brief','Бриф и сценарии')+(active==='sq'?btn('sales','Товары и продажи'):'')+btn('status','Сводка за месяц')+(admin&&active==='sq'?btn('autosync','Автообновление'):'')+btn('csv','Скачать CSV ↓')+'</div></div>'+
  '<details class="idea"><summary>Планируем размещения волнами: с паузами реклама продаёт лучше, чем в один день. <strong>О подходе</strong></summary>'+method+'</details>'+
  '<div class="board"><div class="line tools">'+tabs()+'<div class="actions"><select class="modepick" id="view" aria-label="Вид">'+opts([['wave','Кружки'],['grid','Календарь'],['list','Список']],view)+'</select>'+(l.some(canMove)&&(draft||active!=='sq')?btn('auto','Собрать волну','blue'):'')+'</div></div>'+
  '<div class="metrics">'+(draft?'<b>Черновик · '+l.length+' '+plural(l.length,'слот','слота','слотов')+'</b>':'<b>Вышло '+done.length+' из '+l.filter(x=>!x.extra).length+'</b>')+'<span>Впереди <b>'+planned.filter(x=>!x.extra).length+'</b>'+(planned.some(x=>x.extra)?' + '+planned.filter(x=>x.extra).length+' '+plural(planned.filter(x=>x.extra).length,'кандидат','кандидата','кандидатов'):'')+' · прогноз просмотров <b>'+short(sum(planned))+'</b>'+(done.some(x=>Number.isFinite(p.fact?.[x.id]))?' · факт <b>'+short(sum(done))+'</b>':'')+'</span>'+btn('waiting','Без даты · '+waiting.length)+(needs.length?btn('facts','Сверить факт · '+needs.length,'att'):'')+(alerts.length?btn('review','В один день · '+alerts.length,'att'):'')+(mode==='suggest'&&l.some(moved)?btn('reset','Сбросить переносы'):'')+'</div>'+
@@ -754,14 +754,23 @@ async function connect(){
  openBox('Подключить закрытую таблицу','<p>В аккаунте читателя создайте отдельный проект в <a href="https://script.google.com/home/start" rel="noopener" target="_blank">Google Apps Script</a>. Исходная таблица останется без изменений.</p><ol><li>Скачайте код ниже и вставьте его вместо содержимого Code.gs. Храните файл как пароль. При повторном скачивании прежний ключ перестанет работать.</li><li>Сохраните и запустите функцию connectVolna. Разрешите чтение таблицы и отправку выбранных полей на сервер Volna.</li><li>Скрипт передаст даты, авторов, площадки, просмотры и статусы каждые 30 минут. При следующем открытии календаря или пока он открыт данные обновятся. Для отключения удалите триггер syncVolna в Apps Script.</li></ol>'+btn('getcode','Скачать код для Google','blue'));
  $('[data-a=getcode]').onclick=async()=>{try{const tpl=await(await fetch('sync.txt')).text();const res=await api('pair',{sheet});download(tpl.replace('SHEET_ID',sheet).replace('SYNC_KEY',res.key).replace('PUSH_URL',new URL('api.php?do=push',apiRoot).href),'Volna.gs','text/plain');$('#modal').close()}catch(e){showError(e)}}
 }
-/* Кнопка «Обновить сейчас»: скрипт Google отдаёт нужные листы по запросу сервера Volna. */
-const refreshCode=`// Volna Influence: кнопка «Обновить сейчас». Храните файл как пароль.
-const KEY = 'REFRESH_KEY', SHEET = 'SHEET_ID';
-function doPost(e) {
-  const out = o => ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON);
-  let q = {};
-  try { q = JSON.parse(e.postData.contents); } catch (err) {}
-  if (q.key !== KEY) return out({error: 'key'});
+/* Автообновление: скрипт Google присылает листы на сервер после правок в таблице. */
+const autoCode=`// Volna Influence: таблица сама присылает данные после правок. Храните файл как пароль.
+const KEY = 'AUTO_KEY', SHEET = 'SHEET_ID', ENDPOINT = 'PUSH_URL';
+// Запустите эту функцию один раз.
+function start() {
+  ScriptApp.getProjectTriggers().forEach(t => ScriptApp.deleteTrigger(t));
+  ScriptApp.newTrigger('changed').forSpreadsheet(SHEET).onEdit().create();
+  ScriptApp.newTrigger('changed').forSpreadsheet(SHEET).onChange().create();
+  ScriptApp.newTrigger('send').timeBased().everyMinutes(1).create();
+  changed();
+  send();
+}
+function changed() { PropertiesService.getScriptProperties().setProperty('dirty', String(Date.now())); }
+// Раз в минуту: если после прошлой отправки были правки, отправляем листы.
+function send() {
+  const props = PropertiesService.getScriptProperties(), dirty = props.getProperty('dirty');
+  if (!dirty) return;
   const book = SpreadsheetApp.openById(SHEET), zone = book.getSpreadsheetTimeZone(), tabs = {};
   book.getSheets().forEach(sh => {
     const name = sh.getName(), h = Math.min(sh.getLastRow(), 4000), w = Math.min(sh.getLastColumn(), 60);
@@ -770,10 +779,9 @@ function doPost(e) {
       .map(r => r.map(v => v instanceof Date ? Utilities.formatDate(v, zone, 'yyyy-MM-dd') : String(v)))
       .filter(r => r.some(Boolean));
   });
-  return out({sheet: SHEET, tabs: tabs});
+  UrlFetchApp.fetch(ENDPOINT, {method: 'post', contentType: 'application/json', payload: JSON.stringify({key: KEY, sheet: SHEET, tabs: tabs})});
+  if (props.getProperty('dirty') === dirty) props.deleteProperty('dirty');
 }
-// Запустите один раз, чтобы разрешить чтение таблицы.
-function allow() { SpreadsheetApp.openById(SHEET).getName(); }
 `;
 // То же слияние, что и при ежечасной выгрузке: правки, тезисы и прогнозы сохраняются.
 function refreshed(old,tabs){
@@ -787,25 +795,22 @@ function refreshed(old,tabs){
  }
  return next
 }
-async function refreshNow(){
- const prev=p,id=active,b=$('[data-a=refresh]');if(b){b.disabled=true;b.textContent='Читаю таблицу…'}
- try{
-  const r=await api('refresh');
-  if(r.connected===false){connectRefresh();return}
-  if(p!==prev||active!==id)return;
-  const at=Math.floor(Date.now()/1000);
-  await save({...refreshed(prev,r.tabs),hourly:true,remote:false,synced:false,at,stamp:'Google Sheets · '+new Date().toLocaleString('ru-RU',{timeZone:'Europe/Moscow',day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'})+' МСК · по кнопке'},'Данные из таблицы обновлены',id)
- }finally{if(b){b.disabled=false;b.textContent='Обновить сейчас'}}
+let autoBad=0;
+async function autoRefresh(){
+ if(!admin||active!=='sq'||!p||busy||document.hidden||$('#root').hidden||$('#modal').open)return;
+ const prev=p,r=await api('auto',{at:p.at||0}).catch(()=>({}));
+ if(!r.tabs||r.at===autoBad||p!==prev||active!=='sq'||busy||$('#modal').open)return;
+ const stamp='Google Sheets · '+new Date(r.at*1000).toLocaleString('ru-RU',{timeZone:'Europe/Moscow',day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'})+' МСК · после правки в таблице';
+ try{await save({...refreshed(prev,r.tabs),hourly:true,remote:false,synced:false,at:r.at,stamp},'Получены свежие данные из таблицы','sq')}catch(e){autoBad=r.at;notice(e.message)}
 }
-function connectRefresh(){
- openBox('Подключить кнопку обновления','<p>Нужно сделать один раз в Google-аккаунте, у которого есть доступ к таблице. Сама таблица не меняется и остаётся закрытой.</p><ol><li>Скачайте код.</li><li>Откройте <a href="https://script.google.com/home/start" rel="noopener" target="_blank">script.google.com</a> → «Новый проект», замените всё в Code.gs этим кодом и сохраните.</li><li>Выберите функцию allow, нажмите «Выполнить» и разрешите доступ.</li><li>«Начать развертывание» → «Новое развертывание» → тип «Веб-приложение». Запуск: «от моего имени». Доступ: «Все». Без ключа из файла скрипт ничего не отдаёт.</li><li>Скопируйте адрес веб-приложения (заканчивается на /exec) и вставьте ниже.</li></ol>'+btn('getrefresh','Скачать код','blue')+'<label>Адрес веб-приложения<input id="refreshUrl" placeholder="https://script.google.com/macros/s/…/exec"></label>'+btn('saverefresh','Сохранить и обновить','blue'));
+setTimeout(autoRefresh,5000);setInterval(autoRefresh,60000);
+async function autoDialog(){
+ const s=await api('autostate');
+ openBox('Автообновление из таблицы','<p>'+(s.at?'Подключено. Таблица последний раз присылала данные '+esc(new Date(s.at*1000).toLocaleString('ru-RU',{timeZone:'Europe/Moscow'}))+' МСК.':'Пока не подключено. Настраивается один раз, дальше данные приходят сами через 1–2 минуты после правок в таблице, когда календарь открыт у команды.')+'</p><ol><li>Скачайте код.</li><li>На <a href="https://script.google.com/home/start" rel="noopener" target="_blank">script.google.com</a> замените всё в Code.gs этим кодом и сохраните.</li><li>Выберите функцию start, нажмите «Выполнить» и разрешите доступ. Всё, развертывание не нужно.</li></ol>'+btn('getauto','Скачать код','blue')+'<p><small>Повторное скачивание выдаёт новый ключ: старый код перестанет работать.</small></p>');
 }
-async function getRefreshCode(){
- const sheet=getId(p.source),r=await api('refreshcode',{sheet});
- download(refreshCode.replace('REFRESH_KEY',r.key).replace('SHEET_ID',sheet),'Volna-button.gs','text/plain')
-}
-async function saveRefreshUrl(){
- await api('refreshurl',{url:$('#refreshUrl').value.trim()});$('#modal').close();await refreshNow()
+async function getAutoCode(){
+ const sheet=getId(p.source),r=await api('autocode',{sheet});
+ download(autoCode.replace('AUTO_KEY',r.key).replace('SHEET_ID',sheet).replace('PUSH_URL',new URL('api.php?do=autopush',apiRoot).href),'Volna-auto.gs','text/plain')
 }
 async function checkPending(force=false){
  if(!p.source||busy||$('#modal').open)return;let prev=p,id=active,tab=await api('pending',{at:p.at||0});if(p!==prev||$('#modal').open)return;
@@ -860,9 +865,8 @@ document.addEventListener('click',async e=>{
  case 'import':sources(true);break;
  case 'csv':toCSV();break;
  case 'status':clientStatus();break;
- case 'refresh':await refreshNow();break;
- case 'getrefresh':await getRefreshCode();break;
- case 'saverefresh':await saveRefreshUrl();break;
+ case 'autosync':await autoDialog();break;
+ case 'getauto':await getAutoCode();break;
  case 'example':download('\ufeffБлогер;Площадка;Прогноз просмотров;Дата выхода ПЛАН;Дата выхода ФАКТ;Статус публикации\nАвтор 1;TG;250000;'+day(5)+';;План\nАвтор 2;VK;75000;'+day(8)+';;План\nАвтор 3;TG;14000;'+day(11)+';;План','Пример плана.csv','text/csv');break;
  }}catch(e){showError(e)}
 });
