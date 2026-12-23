@@ -132,7 +132,7 @@ function render(){
  if(!p.rows.length)return emptyProject();
  let l=rows(),waiting=l.filter(waitingForDate),needs=factList(),alerts=warn(l),done=l.filter(published),planned=l.filter(x=>dateOf(x)&&!needsFact(x)&&!published(x)),draft=l.every(x=>x.draft);
  $('#root').innerHTML='<nav><div class="wrap"><span class="brand"><img src="shushuki/volna.svg" alt="Volna Influence" width="126" height="45"></span><div class="actions">'+btn('help','Как пользоваться','bare')+btn('source','Источники')+(owner?btn('adminpanel','Админка'):'')+(admin?btn('import','＋ План','blue'):'')+btn('logout','Выйти','bare')+'</div></div></nav>'+
- '<div class="wrap page"><div class="line"><select class="name" aria-label="Проект" id="project">'+opts(Object.entries(projects).map(([id,o])=>[id,o.name]),active)+'</select><div class="actions">'+btn('brief','Бриф и сценарии')+(active==='sq'?btn('sales','Товары и продажи'):'')+btn('status','Сводка за месяц')+(admin&&active==='sq'?btn('autosync','Автообновление'):'')+btn('csv','Скачать CSV ↓')+'</div></div>'+
+ '<div class="wrap page"><div class="line"><select class="name" aria-label="Проект" id="project">'+opts(Object.entries(projects).map(([id,o])=>[id,o.name]),active)+'</select><div class="actions">'+btn('brief','Бриф и сценарии')+(active==='sq'?btn('sales','Товары и продажи'):'')+btn('status','Сводка за месяц')+btn('csv','Скачать CSV ↓')+'</div></div>'+
  '<details class="idea"><summary>Планируем размещения волнами: с паузами реклама продаёт лучше, чем в один день. <strong>О подходе</strong></summary>'+method+'</details>'+
  '<div class="board"><div class="line tools">'+tabs()+'<div class="actions"><select class="modepick" id="view" aria-label="Вид">'+opts([['wave','Кружки'],['grid','Календарь'],['list','Список']],view)+'</select>'+(l.some(canMove)&&(draft||active!=='sq')?btn('auto','Собрать волну','blue'):'')+'</div></div>'+
  '<div class="metrics">'+(draft?'<b>Черновик · '+l.length+' '+plural(l.length,'слот','слота','слотов')+'</b>':'<b>Вышло '+done.length+' из '+l.filter(x=>!x.extra).length+'</b>')+'<span>Впереди <b>'+planned.filter(x=>!x.extra).length+'</b>'+(planned.some(x=>x.extra)?' + '+planned.filter(x=>x.extra).length+' '+plural(planned.filter(x=>x.extra).length,'кандидат','кандидата','кандидатов'):'')+' · прогноз просмотров <b>'+short(sum(planned))+'</b>'+(done.some(x=>Number.isFinite(p.fact?.[x.id]))?' · факт <b>'+short(sum(done))+'</b>':'')+'</span>'+btn('waiting','Без даты · '+waiting.length)+(needs.length?btn('facts','Сверить факт · '+needs.length,'att'):'')+(alerts.length?btn('review','В один день · '+alerts.length,'att'):'')+(mode==='suggest'&&l.some(moved)?btn('reset','Сбросить переносы'):'')+'</div>'+
@@ -754,66 +754,6 @@ async function connect(){
  openBox('Подключить закрытую таблицу','<p>В аккаунте читателя создайте отдельный проект в <a href="https://script.google.com/home/start" rel="noopener" target="_blank">Google Apps Script</a>. Исходная таблица останется без изменений.</p><ol><li>Скачайте код ниже и вставьте его вместо содержимого Code.gs. Храните файл как пароль. При повторном скачивании прежний ключ перестанет работать.</li><li>Сохраните и запустите функцию connectVolna. Разрешите чтение таблицы и отправку выбранных полей на сервер Volna.</li><li>Скрипт передаст даты, авторов, площадки, просмотры и статусы каждые 30 минут. При следующем открытии календаря или пока он открыт данные обновятся. Для отключения удалите триггер syncVolna в Apps Script.</li></ol>'+btn('getcode','Скачать код для Google','blue'));
  $('[data-a=getcode]').onclick=async()=>{try{const tpl=await(await fetch('sync.txt')).text();const res=await api('pair',{sheet});download(tpl.replace('SHEET_ID',sheet).replace('SYNC_KEY',res.key).replace('PUSH_URL',new URL('api.php?do=push',apiRoot).href),'Volna.gs','text/plain');$('#modal').close()}catch(e){showError(e)}}
 }
-/* Автообновление: скрипт Google присылает листы на сервер после правок в таблице. */
-const autoCode=`/** @OnlyCurrentDoc */
-// Volna Influence: таблица сама присылает данные после правок. Храните файл как пароль.
-// Вставьте в скрипт самой таблицы: Расширения → Apps Script.
-const KEY = 'AUTO_KEY', SHEET = 'SHEET_ID', ENDPOINT = 'PUSH_URL';
-// Запустите эту функцию один раз.
-function start() {
-  ScriptApp.getProjectTriggers().filter(t => ['changed', 'send'].includes(t.getHandlerFunction())).forEach(t => ScriptApp.deleteTrigger(t));
-  ScriptApp.newTrigger('changed').forSpreadsheet(SpreadsheetApp.getActive()).onEdit().create();
-  ScriptApp.newTrigger('changed').forSpreadsheet(SpreadsheetApp.getActive()).onChange().create();
-  ScriptApp.newTrigger('send').timeBased().everyMinutes(1).create();
-  changed();
-  send();
-}
-function changed() { PropertiesService.getScriptProperties().setProperty('dirty', String(Date.now())); }
-// Раз в минуту: если после прошлой отправки были правки, отправляем листы.
-function send() {
-  const props = PropertiesService.getScriptProperties(), dirty = props.getProperty('dirty');
-  if (!dirty) return;
-  const book = SpreadsheetApp.getActive(), zone = book.getSpreadsheetTimeZone(), tabs = {};
-  book.getSheets().forEach(sh => {
-    const name = sh.getName(), h = Math.min(sh.getLastRow(), 4000), w = Math.min(sh.getLastColumn(), 60);
-    if (!/^(МП |Статус реализации|Отч[её]т$)/i.test(name) || !h || !w) return;
-    tabs[name] = sh.getRange(1, 1, h, w).getValues()
-      .map(r => r.map(v => v instanceof Date ? Utilities.formatDate(v, zone, 'yyyy-MM-dd') : String(v)))
-      .filter(r => r.some(Boolean));
-  });
-  UrlFetchApp.fetch(ENDPOINT, {method: 'post', contentType: 'application/json', payload: JSON.stringify({key: KEY, sheet: SHEET, tabs: tabs})});
-  if (props.getProperty('dirty') === dirty) props.deleteProperty('dirty');
-}
-`;
-// То же слияние, что и при ежечасной выгрузке: правки, тезисы и прогнозы сохраняются.
-function refreshed(old,tabs){
- const booked=x=>!x.extra&&!x.draft,same=x=>norm(x.n.replace(/ *\((TG|YT\+VK)\)$/i,''))+'|'+x.month;
- const next=updated(old,combine(tabs,'2026-12'),{}),before=old.rows.filter(booked),after=next.rows.filter(booked);
- if(after.length<before.length*.85||before.some(x=>x.done&&!after.some(y=>y.done&&same(y)===same(x))))throw Error('В таблице стало заметно меньше строк или пропали вышедшие публикации. Календарь не изменён.');
- for(const x of after){
-  if(!x.v)x.v=before.find(y=>same(y)===same(x)&&y.pl===x.pl)?.v||0;
-  if(/https?:\/\/|@\w+\.|\+7\s?\d/i.test(x.note||''))x.note='Уточнить по трекеру';
-  if(x.n==='Ида Галич'&&(x.pl==='TG'||x.pl==='YT+VK'))x.n+=' ('+x.pl+')';
- }
- return next
-}
-let autoBad=0;
-async function autoRefresh(){
- if(!admin||active!=='sq'||!p||busy||document.hidden||$('#root').hidden||$('#modal').open)return;
- const prev=p,r=await api('auto',{at:p.at||0}).catch(()=>({}));
- if(!r.tabs||r.at===autoBad||p!==prev||active!=='sq'||busy||$('#modal').open)return;
- const stamp='Google Sheets · '+new Date(r.at*1000).toLocaleString('ru-RU',{timeZone:'Europe/Moscow',day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'})+' МСК · после правки в таблице';
- try{await save({...refreshed(prev,r.tabs),hourly:true,remote:false,synced:false,at:r.at,stamp},'Получены свежие данные из таблицы','sq')}catch(e){autoBad=r.at;notice(e.message)}
-}
-setTimeout(autoRefresh,5000);setInterval(autoRefresh,60000);
-async function autoDialog(){
- const s=await api('autostate');
- openBox('Автообновление из таблицы','<p>'+(s.at?'Подключено. Таблица последний раз присылала данные '+esc(new Date(s.at*1000).toLocaleString('ru-RU',{timeZone:'Europe/Moscow'}))+' МСК.':'Пока не подключено. Настраивается один раз, дальше данные приходят сами через 1–2 минуты после правок в таблице, когда календарь открыт у команды.')+'</p><ol><li>Скачайте код.</li><li>Откройте таблицу блогеров → «Расширения» → «Apps Script», вставьте код вместо пустой функции и сохраните.</li><li>Выберите функцию start, нажмите «Выполнить» и разрешите доступ. Всё, развертывание не нужно.</li></ol>'+btn('getauto','Скачать код','blue')+'<p><small>Повторное скачивание выдаёт новый ключ: старый код перестанет работать.</small></p>');
-}
-async function getAutoCode(){
- const sheet=getId(p.source),r=await api('autocode',{sheet});
- download(autoCode.replace('AUTO_KEY',r.key).replace('SHEET_ID',sheet).replace('PUSH_URL',new URL('api.php?do=autopush',apiRoot).href),'Volna-auto.gs','text/plain')
-}
 async function checkPending(force=false){
  if(!p.source||busy||$('#modal').open)return;let prev=p,id=active,tab=await api('pending',{at:p.at||0});if(p!==prev||$('#modal').open)return;
  let tabs=tab?.sheet===getId(p.source)?tab.tabs:null;
@@ -867,8 +807,6 @@ document.addEventListener('click',async e=>{
  case 'import':sources(true);break;
  case 'csv':toCSV();break;
  case 'status':clientStatus();break;
- case 'autosync':await autoDialog();break;
- case 'getauto':await getAutoCode();break;
  case 'example':download('\ufeffБлогер;Площадка;Прогноз просмотров;Дата выхода ПЛАН;Дата выхода ФАКТ;Статус публикации\nАвтор 1;TG;250000;'+day(5)+';;План\nАвтор 2;VK;75000;'+day(8)+';;План\nАвтор 3;TG;14000;'+day(11)+';;План','Пример плана.csv','text/csv');break;
  }}catch(e){showError(e)}
 });
