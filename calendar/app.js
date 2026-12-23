@@ -656,16 +656,52 @@ function updated(old,rows,patch){
 const platformNames={IG:'ИГ',TG:'ТГ',VK:'ВК',YT:'Youtube'};
 // Охват факт из таблицы, иначе 80% фактических просмотров (ТГ — 100%).
 const reachOf=x=>x.fr||(x.fv?Math.round(x.fv*(x.pl==='TG'?1:.8)):0);
+// Таблица «план / реализовано / в работе»: одна сетка для окна, копирования и картинки.
+// Охват прогноз по тому же правилу, что и факт: 80% просмотров из медиаплана, ТГ — 100%.
+const planReach=x=>Math.round((x.v||0)*(x.pl==='TG'?1:.8));
+const tableNames={TG:'ТГ',IG:'ИГ',VK:'ВК',YT:'YT',MAX:'MAX',TikTok:'Тик-Ток'};
+function statusGrid(r){
+ const c=(t,o={})=>({t:String(t),...o}),num=n=>n?n.toLocaleString('ru-RU'):'',gap=c('',{plain:true});
+ const pls=[...new Set(['TG','IG','VK','YT',...r.done.map(x=>x.pl),...r.work.map(x=>x.pl)])];
+ const cells=(a,reach)=>a.length?[c(a.length),c(new Set(a.map(x=>x.who)).size),c(num(reach(a))||'нет данных',{right:true})]:[c(''),c(''),c('')];
+ const sum=(f,a)=>a.reduce((s,x)=>s+f(x),0),done=a=>sum(reachOf,a),work=a=>sum(planReach,a);
+ const head=t=>c(t,{bold:true,gray:true}),total=(a,f)=>cells(a,f).map(x=>({...x,bold:true,big:true}));
+ const plan=(k,v)=>[gap,gap,c(k,{span:2,right:true}),c(v,{span:2}),gap,gap];
+ return [
+  [gap,c(p.name+' / план '+r.name,{span:7,bold:true,gray:true,big:true})],
+  plan('публикаций',r.all.length),plan('авторов',new Set(r.all.map(x=>x.who)).size),plan('охват*',num(work(r.all))),
+  [c('',{span:8,plain:true})],
+  [gap,c('РЕАЛИЗОВАНО на '+dateLabel(today()),{span:3,bold:true,gray:true}),gap,c('В РАБОТЕ до '+dateLabel(r.until),{span:3,bold:true,gray:true})],
+  [gap,head('Публикации'),head('Авторы'),head('Охват'),gap,head('Публикации'),head('Авторы'),head('Охват*')],
+  ...pls.map(pl=>[c(tableNames[pl]||pl||'Без площадки',{plain:true,bold:true}),...cells(r.done.filter(x=>x.pl===pl),done),gap,...cells(r.work.filter(x=>x.pl===pl),work)]),
+  [c('Итого',{plain:true,bold:true}),...total(r.done,done),gap,...total(r.work,work)],
+  [gap,c('* прогноз по медиаплану: 80% просмотров, в ТГ — 100%',{span:7,plain:true,small:true})]
+ ]
+}
+const gridHtml=g=>'<table class="stat">'+g.map(row=>'<tr>'+row.map(x=>'<td'+(x.span?' colspan="'+x.span+'"':'')+' class="'+['plain','gray','bold','big','right','small'].filter(k=>x[k]).join(' ')+'">'+esc(x.t)+'</td>').join('')+'</tr>').join('')+'</table>';
+const gridText=g=>g.map(row=>row.flatMap(x=>[x.t,...Array((x.span||1)-1).fill('')]).join('\t')).join('\n');
+function gridImage(g){
+ const w=[90,112,80,130,26,112,80,130],h=32,pad=16,s=2,cv=document.createElement('canvas');
+ const width=w.reduce((a,b)=>a+b)+pad*2,height=g.length*h+pad*2;cv.width=width*s;cv.height=height*s;
+ const k=cv.getContext('2d');k.scale(s,s);k.fillStyle='#fff';k.fillRect(0,0,width,height);k.textBaseline='middle';
+ g.forEach((row,i)=>{let col=0,x=pad;const y=pad+i*h;
+  for(const cell of row){const n=cell.span||1,cw=w.slice(col,col+n).reduce((a,b)=>a+b,0);
+   if(cell.gray){k.fillStyle='#d9d9d9';k.fillRect(x,y,cw,h)}
+   if(!cell.plain){k.strokeStyle='#222';k.lineWidth=1;k.strokeRect(x+.5,y+.5,cw,h)}
+   k.fillStyle='#111';k.font=(cell.bold?'700 ':'400 ')+(cell.small?12:cell.big?17:14)+'px Onest,Arial,sans-serif';
+   k.textAlign=cell.right?'right':cell.plain?'left':'center';
+   k.fillText(cell.t,cell.right?x+cw-8:cell.plain?x+2:x+cw/2,y+h/2,cw-8);
+   col+=n;x+=cw}
+ });
+ cv.toBlob(b=>download(b,'Сводка '+p.name+' '+today()+'.png','image/png'))
+}
 function statusReport(until){
  const list=p.rows.filter(x=>x.month===month&&!x.extra&&!x.draft);
- const parts=rr=>rr.flatMap(x=>(x.parts?.length?x.parts:String(x.pl||'').split('+').filter(Boolean).map(pl=>({pl}))).map(y=>({...y,who:norm(x.n.replace(/ *\((TG|YT\+VK)\)$/i,''))})));
+ const parts=rr=>rr.flatMap(x=>{const a=x.parts?.length?x.parts:String(x.pl||'').split('+').filter(Boolean).map(pl=>({pl})),own=a.some(y=>y.v);return a.map((y,i)=>({...y,v:own?y.v||0:i?0:x.v,who:norm(x.n.replace(/ *\((TG|YT\+VK)\)$/i,''))}))});
  const all=parts(list),done=parts(list.filter(published)),rest=list.filter(x=>!published(x));
  const near=rest.filter(x=>x.d&&x.d<=until),work=parts(near);
  const count=a=>a.length+' '+plural(a.length,'публикация','публикации','публикаций')+' / '+new Set(a.map(x=>x.who)).size+' '+plural(new Set(a.map(x=>x.who)).size,'автор','автора','авторов');
- const reach=a=>a.reduce((s,x)=>s+reachOf(x),0);
- const lines=(a,withReach)=>[...new Set(['IG','TG','VK','YT',...a.map(x=>x.pl)])].map(pl=>[pl,a.filter(x=>x.pl===pl)]).filter(([,b])=>b.length).map(([pl,b])=>(platformNames[pl]||pl||'Без площадки')+' '+count(b)+(withReach?' / охват '+(reach(b)?short(reach(b)):'нет данных'):''));
- const name=new Date(month+'-15T12:00:00').toLocaleDateString('ru-RU',{month:'long'}).toUpperCase();
- const text=['ПЛАН '+name+': '+count(all),'','РЕАЛИЗОВАНО на '+dateLabel(today())+' — '+count(done)+(reach(done)?' / охват '+short(reach(done)):'')+', из них:',...lines(done,true),'','В РАБОТЕ до '+dateLabel(until)+' — '+count(work)+', из них:',...lines(work,false)].join('\n');
+ const name=new Date(month+'-15T12:00:00').toLocaleDateString('ru-RU',{month:'long'});
  const late=near.filter(x=>x.d<today()),after=parts(rest.filter(x=>x.d>until)),undated=parts(rest.filter(x=>!x.d)),noFact=done.filter(x=>!reachOf(x));
  // Что проверить перед отправкой: по строке на автора.
  const names=(a,extra)=>[...a.reduce((m,x)=>m.set(x.n,[...(m.get(x.n)||[]),x.pl].filter(Boolean)),new Map())].map(([n,pl])=>n+' ('+extra(n,[...new Set(pl)])+')');
@@ -676,14 +712,15 @@ function statusReport(until){
   ['Нет даты выхода',names(author(undated),(n,pl)=>pl.map(x=>platformNames[x]||x).join(', '))]
  ].filter(x=>x[1].length);
  const later=after.length?'Запланированы после '+dateLabel(until)+': '+count(after)+'.':'';
- return {text,notes,later}
+ return {all,done,work,name,until,notes,later}
 }
 function clientStatus(){
  const d=new Date(today()+'T12:00:00Z');d.setUTCDate(d.getUTCDate()+((7-d.getUTCDay())%7||7));
- openBox('Сводка за месяц','<p>'+esc(p.stamp||'')+'</p><label>В работе до<input type="date" id="until" value="'+d.toISOString().slice(0,10)+'"></label><textarea id="statusText" rows="16" style="width:100%"></textarea><div id="statusNotes"></div><button type="button" class="blue" id="copyStatus">Скопировать</button>');
- const paint=()=>{const r=statusReport($('#until').value||today());$('#statusText').value=r.text;$('#statusNotes').innerHTML=admin?(r.notes.length?'<h3>Что проверить</h3>'+r.notes.map(([title,items])=>'<p><b>'+esc(title)+'</b></p><ul>'+items.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul>').join(''):'')+(r.later?'<p><small>'+esc(r.later)+'</small></p>':''):''};
+ openBox('Сводка за месяц','<p>'+esc(p.stamp||'')+'</p><label>В работе до<input type="date" id="until" value="'+d.toISOString().slice(0,10)+'"></label><div id="statusTable"></div><div class="actions"><button type="button" class="blue" id="copyStatus">Скопировать</button><button type="button" id="statusImage">Скачать картинкой</button></div><div id="statusNotes"></div>');
+ let grid;const paint=()=>{const r=statusReport($('#until').value||today());grid=statusGrid(r);$('#statusTable').innerHTML=gridHtml(grid);$('#copyStatus').textContent='Скопировать';$('#statusNotes').innerHTML=admin?(r.notes.length?'<h3>Что проверить</h3>'+r.notes.map(([title,items])=>'<p><b>'+esc(title)+'</b></p><ul>'+items.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul>').join(''):'')+(r.later?'<p><small>'+esc(r.later)+'</small></p>':''):''};
  $('#until').onchange=paint;paint();
- $('#copyStatus').onclick=async()=>{const t=$('#statusText');try{await navigator.clipboard.writeText(t.value)}catch{t.select();document.execCommand('copy')}$('#copyStatus').textContent='Скопировано'}
+ $('#statusImage').onclick=()=>gridImage(grid);
+ $('#copyStatus').onclick=async()=>{const text=gridText(grid),html=gridHtml(grid).replace(/<td/g,'<td style="border:1px solid #999;padding:2px 8px"');try{await navigator.clipboard.write([new ClipboardItem({'text/html':new Blob([html],{type:'text/html'}),'text/plain':new Blob([text],{type:'text/plain'})})])}catch{await navigator.clipboard.writeText(text)}$('#copyStatus').textContent='Скопировано'}
 }
 function sources(isNew=false){
  const url=isNew?'':p.source||'';
