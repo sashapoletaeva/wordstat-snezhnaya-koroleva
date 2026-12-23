@@ -663,19 +663,21 @@ const tableNames={TG:'ТГ',IG:'ИГ',VK:'ВК',YT:'YT',MAX:'MAX',TikTok:'Тик
 function statusGrid(r){
  const c=(t,o={})=>({t:String(t),...o}),num=n=>n?n.toLocaleString('ru-RU'):'',gap=c('',{plain:true});
  const pls=[...new Set(['TG','IG','VK','YT',...r.done.map(x=>x.pl),...r.work.map(x=>x.pl)])];
- const cells=(a,reach)=>a.length?[c(a.length),c(new Set(a.map(x=>x.who)).size),c(num(reach(a))||'нет данных',{right:true})]:[c(''),c(''),c('')];
- const sum=(f,a)=>a.reduce((s,x)=>s+f(x),0),done=a=>sum(reachOf,a),work=a=>sum(planReach,a);
+ const cells=(a,reach)=>a.length?[c(a.length),c(new Set(a.map(x=>x.who)).size),c(reach?num(reach(a))||'нет данных':'',{right:true})]:[c(''),c(''),c('')];
+ const sum=(f,a)=>a.reduce((s,x)=>s+f(x),0),done=a=>sum(reachOf,a),plannedReach=sum(planReach,r.all);
+ // «В работе» по охвату, как у клиента: весь план минус реализованное, только итогом.
+ const left=Math.max(0,plannedReach-done(r.done));
  const head=t=>c(t,{bold:true,gray:true}),total=(a,f)=>cells(a,f).map(x=>({...x,bold:true,big:true}));
  const plan=(k,v)=>[gap,gap,c(k,{span:2,right:true}),c(v,{span:2}),gap,gap];
  return [
   [gap,c(p.name+' / план '+r.name,{span:7,bold:true,gray:true,big:true})],
-  plan('публикаций',r.all.length),plan('авторов',new Set(r.all.map(x=>x.who)).size),plan('охват*',num(work(r.all))),
+  plan('публикаций',r.all.length),plan('авторов',new Set(r.all.map(x=>x.who)).size),plan('охват*',num(plannedReach)),
   [c('',{span:8,plain:true})],
   [gap,c('РЕАЛИЗОВАНО на '+dateLabel(today()),{span:3,bold:true,gray:true}),gap,c('В РАБОТЕ до '+dateLabel(r.until),{span:3,bold:true,gray:true})],
   [gap,head('Публикации'),head('Авторы'),head('Охват'),gap,head('Публикации'),head('Авторы'),head('Охват*')],
-  ...pls.map(pl=>[c(tableNames[pl]||pl||'Без площадки',{plain:true,bold:true}),...cells(r.done.filter(x=>x.pl===pl),done),gap,...cells(r.work.filter(x=>x.pl===pl),work)]),
-  [c('Итого',{plain:true,bold:true}),...total(r.done,done),gap,...total(r.work,work)],
-  [gap,c('* прогноз по медиаплану: 80% просмотров, в ТГ — 100%',{span:7,plain:true,small:true})]
+  ...pls.map(pl=>[c(tableNames[pl]||pl||'Без площадки',{plain:true,bold:true}),...cells(r.done.filter(x=>x.pl===pl),done),gap,...cells(r.work.filter(x=>x.pl===pl))]),
+  [c('Итого',{plain:true,bold:true}),...total(r.done,done),gap,...total(r.work,()=>left)],
+  [gap,c('* план — прогноз по медиаплану (80% просмотров, в ТГ — 100%); в работе — план минус реализованное',{span:7,plain:true,small:true})]
  ]
 }
 const gridHtml=g=>'<table class="stat">'+g.map(row=>'<tr>'+row.map(x=>'<td'+(x.span?' colspan="'+x.span+'"':'')+' class="'+['plain','gray','bold','big','right','small'].filter(k=>x[k]).join(' ')+'">'+esc(x.t)+'</td>').join('')+'</tr>').join('')+'</table>';
