@@ -682,20 +682,32 @@ function statusGrid(r){
 }
 const gridHtml=g=>'<table class="stat">'+g.map(row=>'<tr>'+row.map(x=>'<td'+(x.span?' colspan="'+x.span+'"':'')+' class="'+['plain','gray','bold','big','right','small'].filter(k=>x[k]).join(' ')+'">'+esc(x.t)+'</td>').join('')+'</tr>').join('')+'</table>';
 const gridText=g=>g.map(row=>row.flatMap(x=>[x.t,...Array((x.span||1)-1).fill('')]).join('\t')).join('\n');
-function gridImage(g){
- const w=[90,112,80,130,26,112,80,130],h=32,pad=16,s=2,cv=document.createElement('canvas');
- const width=w.reduce((a,b)=>a+b)+pad*2,height=g.length*h+pad*2;cv.width=width*s;cv.height=height*s;
- const k=cv.getContext('2d');k.scale(s,s);k.fillStyle='#fff';k.fillRect(0,0,width,height);k.textBaseline='middle';
- g.forEach((row,i)=>{let col=0,x=pad;const y=pad+i*h;
-  for(const cell of row){const n=cell.span||1,cw=w.slice(col,col+n).reduce((a,b)=>a+b,0);
-   if(cell.gray){k.fillStyle='#d9d9d9';k.fillRect(x,y,cw,h)}
-   if(!cell.plain){k.strokeStyle='#222';k.lineWidth=1;k.strokeRect(x+.5,y+.5,cw,h)}
-   k.fillStyle='#111';k.font=(cell.bold?'700 ':'400 ')+(cell.small?12:cell.big?17:14)+'px Onest,Arial,sans-serif';
-   k.textAlign=cell.right?'right':cell.plain?'left':'center';
-   k.fillText(cell.t,cell.right?x+cw-8:cell.plain?x+2:x+cw/2,y+h/2,cw-8);
-   col+=n;x+=cw}
+// Карточка в стиле дашборда: она же показывается в окне и скачивается картинкой.
+function drawStatus(g){
+ const W=840,rowH=38,rows=g.slice(7,-1),H=322+rows.length*rowH+24,s=2,cv=document.createElement('canvas');
+ cv.width=W*s;cv.height=H*s;const k=cv.getContext('2d');k.scale(s,s);
+ const box=(x,y,w,h,fill,r=14)=>{k.fillStyle=fill;k.beginPath();k.roundRect(x,y,w,h,r);k.fill()};
+ const text=(t,x,y,size,weight=400,color='#112342',align='left')=>{k.font=weight+' '+size+'px Onest,Arial,sans-serif';k.fillStyle=color;k.textAlign=align;k.textBaseline='alphabetic';k.fillText(t,x,y)};
+ box(0,0,W,H,'#fff',0);
+ const [title,period]=g[0][1].t.split(' / ');
+ text(title,32,50,26,700);text(period.replace('план','План на'),32,75,14,400,'#52647e');text('Volna Influence',W-32,50,16,750,'#2154fa','right');
+ [['Публикаций',g[1][3].t],['Авторов',g[2][3].t],['Плановый охват*',g[3][3].t]].forEach(([name,v],i)=>{const x=32+i*262;box(x,96,252,82,'#eef4ff');text(name,x+18,122,13,550,'#52647e');text(v,x+18,160,30,700)});
+ box(520,194,288,H-248,'#f2f6ff');
+ const cap=s=>s.charAt(0)+s.slice(1).toLowerCase();
+ text(cap(g[5][1].t),160,224,15,700,'#057e70');text(cap(g[5][3].t),536,224,15,700,'#2154fa');
+ const cols=[[222,'Публикации'],[310,'Авторы'],[470,'Охват'],[598,'Публикации'],[676,'Авторы'],[792,'Охват*']];
+ text('Соцсеть',48,254,12,550,'#52647e');cols.forEach(([x,n])=>text(n,x,254,12,550,'#52647e','right'));
+ const line=(y,color)=>{k.fillStyle=color;k.fillRect(32,y,W-64,1)};line(266,'#dce4ef');
+ rows.forEach((row,i)=>{
+  const total=i===rows.length-1,y=267+i*rowH;
+  if(total)box(32,y+6,W-64,46,'#112342',12);
+  const base=total?y+35:y+24,color=total?'#fff':'#112342';
+  text(row[0].t,48,base,total?15:14,total?700:600,color);
+  [1,2,3,5,6,7].forEach((c,j)=>text(row[c].t,cols[j][0],base,total?17:15,total?700:j%3===2?600:400,color,'right'));
+  if(i<rows.length-2)line(y+rowH-1,'#e8eef6');
  });
- cv.toBlob(b=>download(b,'Сводка '+p.name+' '+today()+'.png','image/png'))
+ text(g.at(-1)[1].t,32,H-20,12,400,'#52647e');
+ return cv
 }
 function statusReport(until){
  const list=p.rows.filter(x=>x.month===month&&!x.extra&&!x.draft);
@@ -719,9 +731,9 @@ function statusReport(until){
 function clientStatus(){
  const d=new Date(today()+'T12:00:00Z');d.setUTCDate(d.getUTCDate()+((7-d.getUTCDay())%7||7));
  openBox('Сводка за месяц','<p>'+esc(p.stamp||'')+'</p><label>В работе до<input type="date" id="until" value="'+d.toISOString().slice(0,10)+'"></label><div id="statusTable"></div><div class="actions"><button type="button" class="blue" id="copyStatus">Скопировать</button><button type="button" id="statusImage">Скачать картинкой</button></div><div id="statusNotes"></div>');
- let grid;const paint=()=>{const r=statusReport($('#until').value||today());grid=statusGrid(r);$('#statusTable').innerHTML=gridHtml(grid);$('#copyStatus').textContent='Скопировать';$('#statusNotes').innerHTML=admin?(r.notes.length?'<h3>Что проверить</h3>'+r.notes.map(([title,items])=>'<p><b>'+esc(title)+'</b></p><ul>'+items.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul>').join(''):'')+(r.later?'<p><small>'+esc(r.later)+'</small></p>':''):''};
- $('#until').onchange=paint;paint();
- $('#statusImage').onclick=()=>gridImage(grid);
+ let grid;const paint=()=>{const r=statusReport($('#until').value||today());grid=statusGrid(r);const cv=drawStatus(grid);cv.setAttribute('role','img');cv.setAttribute('aria-label',gridText(grid));$('#statusTable').replaceChildren(cv);$('#copyStatus').textContent='Скопировать';$('#statusNotes').innerHTML=admin?(r.notes.length?'<h3>Что проверить</h3>'+r.notes.map(([title,items])=>'<p><b>'+esc(title)+'</b></p><ul>'+items.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul>').join(''):'')+(r.later?'<p><small>'+esc(r.later)+'</small></p>':''):''};
+ $('#until').onchange=paint;paint();document.fonts.ready.then(()=>{if($('#statusTable'))paint()});
+ $('#statusImage').onclick=()=>drawStatus(grid).toBlob(b=>download(b,'Сводка '+p.name+' '+today()+'.png','image/png'));
  $('#copyStatus').onclick=async()=>{const text=gridText(grid),html=gridHtml(grid).replace(/<td/g,'<td style="border:1px solid #999;padding:2px 8px"');try{await navigator.clipboard.write([new ClipboardItem({'text/html':new Blob([html],{type:'text/html'}),'text/plain':new Blob([text],{type:'text/plain'})})])}catch{await navigator.clipboard.writeText(text)}$('#copyStatus').textContent='Скопировано'}
 }
 function sources(isNew=false){
